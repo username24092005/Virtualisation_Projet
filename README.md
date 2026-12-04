@@ -11,10 +11,14 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 
 ## Site A — HTML-only website preview
 
+- **Current Site A handoff (verified preview + team next steps):** [SITE_A_WorkerPreviewVerified.md](SITE_A_WorkerPreviewVerified.md)
 - **Task 1 handoff and worker-a commands:** [SITE_A_HtmlTodoInterface.md](SITE_A_HtmlTodoInterface.md)
 - **Page source:** [app/frontend/index.html](app/frontend/index.html)
-- Plain HTML only: no CSS/JavaScript, backend, or persistence. Deployment to worker-a
-  (`172.16.2.12:8080`) awaits the user's VM verification; this is not the HA stack.
+- Plain HTML only: no CSS/JavaScript, backend, or persistence. User verified HTTP 200
+  on worker-a (`172.16.2.12:8080`) and Windows browser access through an SSH tunnel
+  at `http://127.0.0.1:18080/`; this is not the HA stack.
+- Next application task: agree the backend contract and verify DB/storage prerequisites.
+  Site A updates are on branch `arena/91696b4e-virtualisation-projet` until integrated.
 - Local checks: `python3 -m unittest discover -s tests -v` (Python standard library only).
 
 Secrets never go into this repo (security audit S3) — see `.gitignore`.

@@ -14,7 +14,7 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 | 3 | Docker Swarm: 3 managers + 3 workers, overlay network tested | ✅ done |
 | 4 | Galera: 3× MariaDB 11.4 (Docker, host network) on managers, `cluster-lan`, size 3 / Primary / Synced, test DB `notes_app` | ✅ done — loose end: `appuser` account (see below) |
 | 5 | **Garage: 3-node S3 object storage on the infra VMs, zones a/b/c, replication factor 3** | 🔜 **NEXT** — runbook: [runbooks/05-garage.md](runbooks/05-garage.md) |
-| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | ⬜ |
+| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | Partial preparation: Site A static HTML preview verified; backend/Swarm/Traefik not implemented |
 | 7 | Observability: Prometheus + Grafana, alerts (MTTD), KPI dashboards (availability, p95, N+1 margin) | ⬜ |
 | 8 | Backups: scheduled Galera dumps + restore procedure (scenario 5, RPO 5/15/30 min), Garage metadata snapshots | ⬜ |
 | 9 | Security hardening for the audit: SSH keys only, rotate all `CHANGE_ME_*` passwords, non-root app containers, secrets out of Git/stack files, nmap surface check, Grafana admin password, Docker API unreachable | ⬜ |
@@ -33,3 +33,14 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 - Secrets (`root_pw`, `rpc_secret`, S3 keys, `CHANGE_ME_*` passwords) **never** committed to Git (audit S3).
 - All cluster traffic uses the LAN IPs `172.16.x.x`, never the Tailscale `100.x` addresses.
 - Swarm overlay networks: MTU ≈ 1200 while on Tailscale.
+
+## Site A preview milestone (2026-12-04)
+
+- User verified `todo-html-a` on worker-a, HTTP 200 at `172.16.2.12:8080`, and
+  Windows browser access at `http://127.0.0.1:18080/` through SSH forwarding.
+- Direct Windows SSH to the worker timed out; exact route/filter cause was not
+  established. Gateway tunnel access is a workaround, not final public ingress.
+- Current handoff: [SITE_A_WorkerPreviewVerified.md](../SITE_A_WorkerPreviewVerified.md).
+- Next application task: `backend-contract-and-prerequisites`. Teammates can plan
+  now; DB integration needs Galera/appuser verification, uploads need Garage tests.
+- No evidence here changes the pending Garage status or completes increment 6.

@@ -10,6 +10,12 @@ pushed: true
 
 # Site A — HTML-only To-Do interface
 
+> Historical Task 1 preparation handoff. Task 2 is now verified by user evidence:
+> worker-a HTTP 200 and Windows browser access through an SSH tunnel. Read
+> [SITE_A_WorkerPreviewVerified.md](SITE_A_WorkerPreviewVerified.md) for current
+> state, connection troubleshooting, and the next task. Pending statements below
+> describe what was known at Task 1 publication, not the current deployment status.
+
 ## Mental model & goal
 
 Task 1 prepares the visible To-Do interface as one plain HTML file, with no CSS,
