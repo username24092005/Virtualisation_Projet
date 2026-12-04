@@ -9,6 +9,14 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 - **Active handoff (site C):** [SITE_C_GarageCluster.md](SITE_C_GarageCluster.md)
 - Config templates: [infra/garage/](infra/garage/)
 
+## Commands-first version 2 — Sites A, B, C
+
+- **[All per-site worker, gateway, and Windows commands](SITE_A_MultiSiteHtmlPreview.md)**
+- Site A: verify the existing preview. Sites B/C: optional first deployment using
+  `bash infra/frontend/deploy-preview.sh b` or `c` on the matching worker.
+- This is the static HTML preview only, not the backend or a completed HA deployment.
+- New commands are prepared and locally checked; Sites B/C VM execution is pending.
+
 ## Site A — HTML-only website preview
 
 - **Current Site A handoff (verified preview + team next steps):** [SITE_A_WorkerPreviewVerified.md](SITE_A_WorkerPreviewVerified.md)

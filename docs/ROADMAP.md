@@ -44,3 +44,7 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 - Next application task: `backend-contract-and-prerequisites`. Teammates can plan
   now; DB integration needs Galera/appuser verification, uploads need Garage tests.
 - No evidence here changes the pending Garage status or completes increment 6.
+- Commands-first version 2: [all-site HTML preview commands](../SITE_A_MultiSiteHtmlPreview.md)
+  and `infra/frontend/deploy-preview.sh a|b|c`. Site A is already verified; B/C
+  copies are optional and their deployment is pending. These independent previews
+  are not a shared HA application and do not block backend planning.
