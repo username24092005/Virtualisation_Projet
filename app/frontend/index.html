@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>To-Do List - Site A</title>
+</head>
+<body>
+  <header>
+    <h1>To-Do List</h1>
+    <p>Site A - worker-a</p>
+    <nav aria-label="Page sections">
+      <a href="#tasks">Tasks</a>
+      <a href="#new-task">New task</a>
+      <a href="#about">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tasks" aria-labelledby="tasks-heading">
+      <h2 id="tasks-heading">My tasks (examples)</h2>
+      <p>Click a checkbox to try the interface. Changes are not saved.</p>
+      <ul>
+        <li>
+          <input type="checkbox" id="task-1">
+          <label for="task-1">Check the worker-a website</label>
+        </li>
+        <li>
+          <input type="checkbox" id="task-2">
+          <label for="task-2">Prepare the application backend</label>
+        </li>
+        <li>
+          <input type="checkbox" id="task-3">
+          <label for="task-3">Test the application across the three sites</label>
+        </li>
+      </ul>
+    </section>
+
+    <section id="new-task" aria-labelledby="new-task-heading">
+      <h2 id="new-task-heading">New task</h2>
+      <p id="form-help">Preview only: adding tasks is not available until a backend is connected.</p>
+      <form aria-describedby="form-help">
+        <p>
+          <label for="task-title">Task title</label>
+          <input type="text" id="task-title" name="title" maxlength="200" disabled>
+        </p>
+        <p>
+          <label for="task-description">Description (optional)</label>
+          <textarea id="task-description" name="description" rows="3" cols="30" disabled></textarea>
+        </p>
+        <button type="submit" disabled>Add task (coming later)</button>
+      </form>
+    </section>
+
+    <section id="about" aria-labelledby="about-heading">
+      <h2 id="about-heading">About this page</h2>
+      <p>This is an HTML-only interface for the three-site virtualisation project.</p>
+      <p>No CSS, JavaScript, accounts, database connection, or file uploads are included.</p>
+      <p>This single-worker preview does not yet provide high availability or HTTPS.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Virtualisation project - Site A</p>
+  </footer>
+</body>
+</html>
