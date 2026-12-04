@@ -9,4 +9,12 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 - **Active handoff (site C):** [SITE_C_GarageCluster.md](SITE_C_GarageCluster.md)
 - Config templates: [infra/garage/](infra/garage/)
 
+## Site A — HTML-only website preview
+
+- **Task 1 handoff and worker-a commands:** [SITE_A_HtmlTodoInterface.md](SITE_A_HtmlTodoInterface.md)
+- **Page source:** [app/frontend/index.html](app/frontend/index.html)
+- Plain HTML only: no CSS/JavaScript, backend, or persistence. Deployment to worker-a
+  (`172.16.2.12:8080`) awaits the user's VM verification; this is not the HA stack.
+- Local checks: `python3 -m unittest discover -s tests -v` (Python standard library only).
+
 Secrets never go into this repo (security audit S3) — see `.gitignore`.
