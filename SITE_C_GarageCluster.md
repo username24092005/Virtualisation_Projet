@@ -214,6 +214,7 @@ gh pr view 1 --json state   # PR #1 (roadmap+runbook) already MERGED
 | Path | Purpose |
 |---|---|
 | `docs/runbooks/05-garage.md` | full runbook (source of truth for deployment) |
+| `docs/runbooks/05-garage-commands.md` | commands-only edition, one block per site |
 | `infra/garage/compose.yaml` | compose file, identical on all 3 infra VMs |
 | `infra/garage/garage.toml.template` | config template with placeholders (no secrets) |
 | `docs/ROADMAP.md` | 10-increment plan and statuses |
