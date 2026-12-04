@@ -1,0 +1,10 @@
+services:
+  garage:
+    image: dxflrs/garage:v2.6.0
+    container_name: garage
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - ./meta:/var/lib/garage/meta
+      - ./data:/var/lib/garage/data

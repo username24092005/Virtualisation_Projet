@@ -1,0 +1,9 @@
+# Secrets and runtime state — never commit (security audit S3)
+**/garage.toml
+**/root_pw
+**/.env
+**/secrets/
+**/meta/
+**/data/
+*.pem
+*.key
