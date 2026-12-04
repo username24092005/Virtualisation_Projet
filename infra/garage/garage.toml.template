@@ -1,0 +1,29 @@
+# Garage node configuration — TEMPLATE (no real secrets here).
+# Copy to ~/todo-garage/garage.toml on each infra VM and replace the placeholders.
+# The real garage.toml contains rpc_secret: chmod 600, NEVER commit it (audit S3).
+
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "lmdb"
+metadata_auto_snapshot_interval = "6h"
+
+# Must be IDENTICAL on all 3 nodes. One zone per site => a copy in each site.
+replication_factor = 3
+compression_level = 1
+# infra VMs only have 1 GB RAM: keep the block buffer small (default 256 MiB).
+block_ram_buffer_max = "64MiB"
+
+rpc_bind_addr = "0.0.0.0:3901"
+# This node's LAN IP — never a Tailscale 100.x address.
+# infra-a: 172.16.2.10 | infra-b: 172.16.1.10 | infra-c: 172.16.3.10
+rpc_public_addr = "NODE_IP:3901"
+# Shared 64-hex secret, generate once with: openssl rand -hex 32
+rpc_secret = "SHARED_RPC_SECRET"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "0.0.0.0:3900"
+
+# Admin API: localhost only, not reachable from the WAN (audit S2).
+[admin]
+api_bind_addr = "127.0.0.1:3903"
