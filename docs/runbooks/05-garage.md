@@ -1,5 +1,7 @@
 # Increment 5 — Garage: distributed S3 storage on the 3 infra VMs
 
+> Commands-only edition (per site, copy-paste blocks): [05-garage-commands.md](05-garage-commands.md)
+
 **Goal:** the "Fichiers" layer of the diagram. One S3-compatible object store spread over
 infra-a / infra-b / infra-c, with **one zone per site** and **replication_factor = 3**, so every
 file exists in all 3 sites and survives the loss of one whole site (scenarios 3 and 7).
