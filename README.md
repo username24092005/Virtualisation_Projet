@@ -5,17 +5,19 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 
 - **Full project context (start here):** [Context_General.md](Context_General.md)
 - **Roadmap & current state:** [docs/ROADMAP.md](docs/ROADMAP.md)
-- **Next step (increment 5 — Garage):** [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md)
-- **Active handoff (site C):** [SITE_C_GarageCluster.md](SITE_C_GarageCluster.md)
+- **Next step (increment 6 — backend contract/prerequisites):** [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md)
+- **Garage runbook:** [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md)
+- **Active handoff (site C):** [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md)
 - Config templates: [infra/garage/](infra/garage/)
 
 ## Commands-first version 2 — Sites A, B, C
 
 - **[All per-site worker, gateway, and Windows commands](SITE_A_MultiSiteHtmlPreview.md)**
-- Site A: verify the existing preview. Sites B/C: optional first deployment using
+- Site A: verify the existing preview. Sites B/C: first deployment using
   `bash infra/frontend/deploy-preview.sh b` or `c` on the matching worker.
 - This is the static HTML preview only, not the backend or a completed HA deployment.
-- New commands are prepared and locally checked; Sites B/C VM execution is pending.
+- User reports previews functional on A/B/C; collect the evidence checklist in
+  [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md).
 
 ## Site A — HTML-only website preview
 

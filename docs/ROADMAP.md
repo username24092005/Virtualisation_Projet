@@ -13,17 +13,19 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 | 2 | DNS: bind9 primary infra-a, secondaries infra-b/c, zone `cluster.lan`, zone transfers | ✅ done |
 | 3 | Docker Swarm: 3 managers + 3 workers, overlay network tested | ✅ done |
 | 4 | Galera: 3× MariaDB 11.4 (Docker, host network) on managers, `cluster-lan`, size 3 / Primary / Synced, test DB `notes_app` | ✅ done — loose end: `appuser` account (see below) |
-| 5 | **Garage: 3-node S3 object storage on the infra VMs, zones a/b/c, replication factor 3** | 🔜 **NEXT** — runbook: [runbooks/05-garage.md](runbooks/05-garage.md) |
-| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | Partial preparation: Site A static HTML preview verified; backend/Swarm/Traefik not implemented |
+| 5 | **Garage: 3-node S3 object storage on the infra VMs, zones a/b/c, replication factor 3** | ✅ user-reported functional on A/B/C — evidence checklist: [SITE_C_SitePreviewAndGarageReported.md](../SITE_C_SitePreviewAndGarageReported.md) |
+| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | 🔜 **NEXT** — start with `backend-contract-and-prerequisites`; static previews reported on A/B/C, backend/Swarm/Traefik not implemented |
 | 7 | Observability: Prometheus + Grafana, alerts (MTTD), KPI dashboards (availability, p95, N+1 margin) | ⬜ |
 | 8 | Backups: scheduled Galera dumps + restore procedure (scenario 5, RPO 5/15/30 min), Garage metadata snapshots | ⬜ |
 | 9 | Security hardening for the audit: SSH keys only, rotate all `CHANGE_ME_*` passwords, non-root app containers, secrets out of Git/stack files, nmap surface check, Grafana admin password, Docker API unreachable | ⬜ |
 | 10 | HA test campaign: scenarios 1–7 with RTO/RPO measurements, return-to-nominal checks; switch dev WAN → real Wi-Fi static routes; final report | ⬜ |
 
-## Loose ends to close before / during increment 5
+## Loose ends to close before / during increment 6
 
-- [ ] **Galera `appuser`** (limited account for the app, audit S7) — commands in the runbook, step 0.
+- [ ] **Galera `appuser`** (limited account for the app, audit S7) — verify before SQL integration.
 - [ ] Verify the `notes_app.notes` rows inserted correctly after the foreign-key fix (ids are not 1,2,3 under Galera).
+- [ ] Collect Garage acceptance evidence: `garage status`, `layout show`, bucket/key, cross-site S3 object test.
+- [ ] Collect all-site preview evidence: worker HTTP 200, site label, non-root/read-only, gateway/Windows tunnel.
 - [ ] gw-a: make nftables rules persistent across reboot (noted in the team context).
 - [ ] Keep a note of every Tailscale-specific setting to revert for the real WAN (increment 10).
 
@@ -40,11 +42,17 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
   Windows browser access at `http://127.0.0.1:18080/` through SSH forwarding.
 - Direct Windows SSH to the worker timed out; exact route/filter cause was not
   established. Gateway tunnel access is a workaround, not final public ingress.
-- Current handoff: [SITE_A_WorkerPreviewVerified.md](../SITE_A_WorkerPreviewVerified.md).
-- Next application task: `backend-contract-and-prerequisites`. Teammates can plan
-  now; DB integration needs Galera/appuser verification, uploads need Garage tests.
-- No evidence here changes the pending Garage status or completes increment 6.
+- Site A handoff: [SITE_A_WorkerPreviewVerified.md](../SITE_A_WorkerPreviewVerified.md).
 - Commands-first version 2: [all-site HTML preview commands](../SITE_A_MultiSiteHtmlPreview.md)
-  and `infra/frontend/deploy-preview.sh a|b|c`. Site A is already verified; B/C
-  copies are optional and their deployment is pending. These independent previews
-  are not a shared HA application and do not block backend planning.
+  and `infra/frontend/deploy-preview.sh a|b|c`. These independent previews are not
+  a shared HA application.
+
+## All-site preview + Garage milestone (2026-12-04, user-reported)
+
+- User reports the HTML preview is functional on Sites A, B, and C, and Garage is
+  functional on all sites. See [SITE_C_SitePreviewAndGarageReported.md](../SITE_C_SitePreviewAndGarageReported.md).
+- This is a reported milestone, not sandbox-verified lab evidence. Collect the
+  checklist outputs before production/HA acceptance.
+- **Next application task:** `backend-contract-and-prerequisites`, then a DB-backed
+  HTML-only backend, then shared Swarm/Traefik deployment. Do not skip the contract
+  and prerequisite gate.

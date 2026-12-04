@@ -2,9 +2,9 @@
 
 > Single entry point for any agent joining this project. Read this first, then the roadmap
 > ([docs/ROADMAP.md](docs/ROADMAP.md)) and the active site handoff (`SITE_<X>_*.md`).
-> Last updated: 2026-12-04, with Site A HTML preview and Windows tunnel access
-> verified by user evidence. Garage remains prepared/unverified; full app stack pending.
-> Current Site A handoff: [SITE_A_WorkerPreviewVerified.md](SITE_A_WorkerPreviewVerified.md).
+> Last updated: 2026-12-04, from Site C's session. User reports HTML previews functional
+> on A/B/C and Garage functional on all sites. Next task: backend contract/prerequisites.
+> Current Site C milestone handoff: [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md).
 
 ## 1. The project in one paragraph
 
@@ -17,9 +17,9 @@ evaluates 7 failure scenarios (RTO/RPO), 5 KPIs, and an 8-test security audit.
 
 ## 2. People, sites, addressing
 
-- Earlier infrastructure conversations were operated by Site C. The current
-  frontend task explicitly targets **Site A**. Do not infer a new conversation's
-  operator from historical labels: ask which site that teammate owns.
+- This update was written from **Site C's** session; the user explicitly owns Site C.
+  Do not infer a new conversation's operator from historical labels: ask which site
+  that teammate owns.
 - Sites A and B belong to two colleagues who currently only keep their VMs powered on; the
   user (C) drives most of the build remotely over SSH via Tailscale.
 - Domain actually in use: **`cluster.lan`** (older examples said `lab.test` / `gX.lan` —
@@ -108,11 +108,15 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 - Replication ≠ backup: a DELETE replicates everywhere → scenario 5 needs scheduled dumps
   (increment 8).
 
-## 7. Garage (increment 5 — NEXT, prepared, not yet deployed)
+## 7. Garage (increment 5 — user-reported functional on A/B/C)
 
 - Goal: S3 object storage on the 3 infra VMs, zones a/b/c, `replication_factor = 3`,
   image `dxflrs/garage:v2.6.0`, host networking, dir `~/todo-garage`.
-- Full runbook: [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md); handoff:
+- User reports Garage functional on all sites. Collect acceptance evidence before
+  upload integration: `garage status`, `garage layout show`, bucket/key permissions,
+  and a cross-site S3 write/read test. See
+  [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md).
+- Full runbook: [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md); historical handoff:
   [SITE_C_GarageCluster.md](SITE_C_GarageCluster.md). Config templates in `infra/garage/`.
 - Ports 3900 (S3) / 3901 (RPC) open inter-site; admin 3903 localhost-only. Shared
   `rpc_secret` (openssl rand -hex 32), never in Git. No bootstrap order; connect nodes with
@@ -124,8 +128,11 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 
 ## 8. What remains (increments 6–10)
 
-6. **Traefik + To-Do app** as a Swarm stack on workers: app → Galera (managers' LAN IPs:3306,
-   `appuser`), app → Garage (S3), Traefik HTTPS + HTTP→HTTPS redirect (S6), non-root
+6. **Traefik + To-Do app** as a Swarm stack on workers. Start with
+   `backend-contract-and-prerequisites`: agree stack, HTML-only CRUD/auth, schema,
+   secrets, and verify Galera/appuser + Garage evidence. Then implement a server-rendered
+   HTML backend: app → Galera (managers' LAN IPs:3306, `appuser`), app → Garage (S3)
+   if uploads are in scope. Then Traefik HTTPS + HTTP→HTTPS redirect (S6), non-root
    container (S4), rolling update + rollback (scenario 6). Optional Ollama on worker-c.
 7. **Observability**: Prometheus + Grafana, alerting (MTTD ≤ 60 s), KPI dashboards; Grafana
    admin password changed (S5).
@@ -160,11 +167,10 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 
 ## 9. Repo, workflow, conventions
 
-- Repo: `username24092005/Virtualisation_Projet`. Site A preview updates are on
-  `arena/91696b4e-virtualisation-projet` until integrated. Each Arena session must
-  use its own current branch from its latest session note, not historical branch
-  names in this document.
-  PR #1 (roadmap + Garage runbook + templates) **merged** into main.
+- Repo: `username24092005/Virtualisation_Projet`. Each Arena session must use its own
+  current branch from its latest session note, not historical branch names in this
+  document. This Site C update is on `arena/fa190166-virtualisation-projet`.
+  PRs #1–#5 have been merged into main, including the Site A preview package.
 - Layout: `docs/ROADMAP.md` (plan/status), `docs/runbooks/` (step-by-step guides),
   `infra/garage/` (config templates), `SITE_<X>_*.md` (per-task handoffs with YAML
   frontmatter: site, task_id, step, status, next_task, artifact_path, pushed),
@@ -190,15 +196,13 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 | DNS `cluster.lan` primary + 2 secondaries | ✅ done |
 | Swarm 3 managers + 3 workers, overlay | ✅ done |
 | Galera 3 nodes + `notes_app` | ✅ done (`appuser` verification pending) |
-| Garage | 🔜 prepared (runbook/configs merged), deployment pending |
-| Traefik + app | Site A static HTML preview verified on worker-a:8080 + Windows tunnel; backend/Traefik/Swarm app deployment not implemented |
+| Garage | ✅ user-reported functional on A/B/C; acceptance evidence checklist pending |
+| Traefik + app | HTML previews reported functional on A/B/C; backend/Traefik/Swarm app deployment not implemented |
 | Monitoring / backups / hardening / HA tests / real-WAN switch | ⬜ not started |
 
-**Infrastructure next action:** execute/verify `docs/runbooks/05-garage.md` steps 0–9
-on the VMs (see `SITE_C_GarageCluster.md`); no new success evidence for Garage.
-
-**Application next action:** read `SITE_A_WorkerPreviewVerified.md`; agree backend
-scope and verify prerequisites (`backend-contract-and-prerequisites`). Site A preview
-is working through Windows SSH forwarding; direct Windows-to-worker reachability
-is not proven fixed. No additional frontend installation is needed before team
-planning. Keep HTML-only/no CSS/JS unless the team explicitly changes the requirement.
+**Application next action:** start `backend-contract-and-prerequisites` (see
+[SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md)).
+Agree backend stack, HTML-only CRUD/auth, schema, and secret handling; verify
+Galera/appuser and Garage evidence before integration. Keep HTML-only/no CSS/JS
+unless the team explicitly changes the requirement. Three static previews are not
+one HA application.

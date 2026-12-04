@@ -2,13 +2,17 @@
 site: C
 task_id: garage-cluster
 step: 5
-status: in_progress
-next_task: garage-deploy-verify
+status: completed
+next_task: backend-contract-and-prerequisites
 artifact_path: SITE_C_GarageCluster.md
 pushed: true
 ---
 
 # SITE C — Garage cluster (increment 5)
+
+> Update 2026-12-04: user reports Garage functional on all sites. This handoff is now
+> historical deployment guidance. Current milestone/next task:
+> [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md).
 
 ## Mental model & goal
 
@@ -19,10 +23,9 @@ of a whole site (failure scenarios 3 and 7). It is the storage backend the To-Do
 for file uploads in increment 6. Unlike Galera, Garage has **no bootstrap node and no start
 order** — all nodes are equal.
 
-**Status in one line:** increment fully *prepared* (runbook + configs merged via PR #1);
-*deployment on the VMs is pending* — it cannot be executed from the Arena sandbox, which has
-no route to the `172.16.0.0/16` lab network. The user (site C) runs the commands over
-SSH/Tailscale.
+**Status in one line:** user reports Garage functional on A/B/C. The original deployment
+commands below remain useful as runbook guidance. Acceptance evidence should still be
+collected via [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md).
 
 ## Context & current state
 
