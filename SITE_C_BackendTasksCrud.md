@@ -75,7 +75,14 @@ app/backend/
     index.html           list/add/toggle/delete forms
     error.html           plain HTML error page
   requirements.txt       Flask, Gunicorn, PyMySQL; boto3 deferred
+  smoke.py               live container smoke test: health/select/create/list/toggle/ownership/delete
   Dockerfile             python:3.12-slim, non-root UID 10001, Gunicorn on :8000
+```
+
+Commands-only all-site edition:
+
+```text
+docs/runbooks/06-backend-commands.md
 ```
 
 Migration record:
@@ -125,13 +132,13 @@ SECRET_KEY=test-only DB_PASSWORD=test-only python3 -m gunicorn --check-config --
 Result:
 
 ```text
-Ran 22 tests
+Ran 23 tests
 OK
 Gunicorn config check passed
 ```
 
 The suite also passes without Flask installed; Flask-dependent route tests skip cleanly.
-With `app/backend/requirements.txt` installed, all 22 tests run.
+With `app/backend/requirements.txt` installed, all 23 tests run.
 
 The tests cover:
 
@@ -144,6 +151,7 @@ The tests cover:
 - required runtime secrets
 - migration uses live `done` column
 - Dockerfile runs non-root Gunicorn
+- live smoke script is present, syntactically valid, and copied into the image
 
 No lab VM commands were executed by the Arena sandbox. No live Galera connection was made.
 
@@ -187,6 +195,9 @@ Expected:
 If all of that passes, the next task is `backend-live-prereq-and-worker-test`:
 build/run the backend temporarily on **worker-c**, point it at manager-c Galera, and
 verify HTML-only CRUD through the gateway/Windows tunnel. Do not deploy Swarm/Traefik yet.
+
+For the full per-site command sequence, use
+[docs/runbooks/06-backend-commands.md](docs/runbooks/06-backend-commands.md).
 
 ## Acceptance checklist for this task
 

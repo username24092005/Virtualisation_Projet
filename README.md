@@ -9,6 +9,7 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 - **Garage runbook:** [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md)
 - **Active handoff (site C):** [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md)
 - **Backend source:** [app/backend/](app/backend/) — Flask/Gunicorn/PyMySQL, HTML-only, DB-only tasks CRUD
+- **Backend commands-only (all sites):** [docs/runbooks/06-backend-commands.md](docs/runbooks/06-backend-commands.md)
 - Config templates: [infra/garage/](infra/garage/)
 
 ## Commands-first version 2 — Sites A, B, C

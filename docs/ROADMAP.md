@@ -56,7 +56,8 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
   checklist outputs before production/HA acceptance.
 - **Next application task:** `backend-live-prereq-and-worker-test`. The DB-only backend is
   implemented in `app/backend/` and offline-tested; see
-  [SITE_C_BackendTasksCrud.md](../SITE_C_BackendTasksCrud.md). Contract: Flask/Gunicorn,
+  [SITE_C_BackendTasksCrud.md](../SITE_C_BackendTasksCrud.md). Commands-only all-site
+  edition: [docs/runbooks/06-backend-commands.md](runbooks/06-backend-commands.md). Contract: Flask/Gunicorn,
   Jinja2 HTML, PyMySQL, no CSS/JS, pre-created alice/bob selection, tasks mapped to `app.notes`,
   uploads deferred. User verified `appuser` grants on `app` and the live `done` column.
   Remaining gate: alice/bob existence, Galera health, appuser TCP, then temporary worker-c run.
