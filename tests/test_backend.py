@@ -312,6 +312,15 @@ class BackendConfigTests(unittest.TestCase):
         self.assertIn("gunicorn", dockerfile)
         self.assertIn("app:create_app()", dockerfile)
 
+    def test_smoke_script_is_present_and_copied(self):
+        import ast
+
+        smoke_path = BACKEND / "smoke.py"
+        smoke = smoke_path.read_text()
+        ast.parse(smoke)
+        self.assertIn("PASS: health, select, create, list, toggle, ownership, delete", smoke)
+        self.assertIn("smoke.py", (BACKEND / "Dockerfile").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

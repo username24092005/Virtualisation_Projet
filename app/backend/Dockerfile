@@ -8,7 +8,7 @@ WORKDIR /srv/app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py db.py ./
+COPY app.py db.py smoke.py ./
 COPY templates ./templates
 
 RUN useradd --system --uid 10001 --no-create-home appuser
