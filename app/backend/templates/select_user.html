@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Select user — To-Do{% endblock %}
+{% block content %}
+<h2>Select a pre-created user</h2>
+<p>This is a lab identity selector, not authentication.</p>
+{% if users %}
+<form method="post" action="{{ url_for('choose_user') }}">
+  <label for="username">User</label>
+  <select id="username" name="username" required>
+    {% for user in users %}
+    <option value="{{ user.username }}">{{ user.username }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Continue</button>
+</form>
+{% else %}
+<p>No selectable users found. Expected pre-created users: {{ allowed_usernames|join(', ') }}.</p>
+<p>Ask the team to seed <code>app.users</code> before testing the backend.</p>
+{% endif %}
+{% endblock %}

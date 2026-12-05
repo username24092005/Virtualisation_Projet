@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Tasks — To-Do{% endblock %}
+{% block content %}
+<p>Signed in as <strong>{{ user.username }}</strong>.</p>
+<form method="post" action="{{ url_for('logout') }}">
+  <button type="submit">Switch user</button>
+</form>
+
+<h2>Add task</h2>
+<form method="post" action="{{ url_for('create_task') }}">
+  <label for="title">Title</label>
+  <input id="title" name="title" type="text" maxlength="200" required>
+  <label for="content">Details</label>
+  <textarea id="content" name="content" rows="3"></textarea>
+  <button type="submit">Add task</button>
+</form>
+
+<h2>Tasks</h2>
+{% if tasks %}
+<ul>
+  {% for task in tasks %}
+  <li>
+    <h3>{{ task.title }}</h3>
+    {% if task.content %}<p>{{ task.content }}</p>{% endif %}
+    <p>Status: {% if task.done %}complete{% else %}incomplete{% endif %}</p>
+    <p>Created: {{ task.created_at }}</p>
+    <form method="post" action="{{ url_for('toggle_task', task_id=task.id) }}">
+      <button type="submit">{% if task.done %}Mark incomplete{% else %}Mark complete{% endif %}</button>
+    </form>
+    <form method="post" action="{{ url_for('delete_task', task_id=task.id) }}">
+      <button type="submit">Delete task</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No tasks yet.</p>
+{% endif %}
+{% endblock %}

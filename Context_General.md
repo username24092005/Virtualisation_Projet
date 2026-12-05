@@ -2,9 +2,11 @@
 
 > Single entry point for any agent joining this project. Read this first, then the roadmap
 > ([docs/ROADMAP.md](docs/ROADMAP.md)) and the active site handoff (`SITE_<X>_*.md`).
-> Last updated: 2026-12-04, with Site A HTML preview and Windows tunnel access
-> verified by user evidence. Garage remains prepared/unverified; full app stack pending.
-> Current Site A handoff: [SITE_A_WorkerPreviewVerified.md](SITE_A_WorkerPreviewVerified.md).
+> Last updated: 2026-12-04, from Site C's session. User reports HTML previews functional
+> on A/B/C and Garage functional on all sites. Backend contract is agreed; HTML-only
+> tasks backend is implemented and offline-tested. Next task: live prerequisite check
+> and temporary worker-c backend test against Galera database `app`.
+> Current Site C backend handoff: [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md).
 
 ## 1. The project in one paragraph
 
@@ -17,9 +19,9 @@ evaluates 7 failure scenarios (RTO/RPO), 5 KPIs, and an 8-test security audit.
 
 ## 2. People, sites, addressing
 
-- Earlier infrastructure conversations were operated by Site C. The current
-  frontend task explicitly targets **Site A**. Do not infer a new conversation's
-  operator from historical labels: ask which site that teammate owns.
+- This update was written from **Site C's** session; the user explicitly owns Site C.
+  Do not infer a new conversation's operator from historical labels: ask which site
+  that teammate owns.
 - Sites A and B belong to two colleagues who currently only keep their VMs powered on; the
   user (C) drives most of the build remotely over SSH via Tailscale.
 - Domain actually in use: **`cluster.lan`** (older examples said `lab.test` / `gX.lan` —
@@ -93,11 +95,18 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 - **Passwords are still the lab placeholders** `CHANGE_ME_ROOT` / `CHANGE_ME_SST` (and
   `CHANGE_ME_APP` for the app account). They replicate from A's data; rotate them together
   before the audit (S3/S5/S7), never commit them.
-- Test DB `notes_app`: tables `users(id, username)`, `notes(id, user_id FK, content)`, rows
-  for alice/bob. **Galera auto-increment gotcha:** with 3 nodes each node uses a different
+- Earlier test DB `notes_app`: tables `users(id, username)`, `notes(id, user_id FK, content)`,
+  rows for alice/bob. **Galera auto-increment gotcha:** with 3 nodes each node uses a different
   offset/step (ids like 3, 6, … on C) — never assume ids 1,2,3; look up by name.
-- App account (audit S7): `appuser'@'172.16.%` with SELECT/INSERT/UPDATE/DELETE on
-  `notes_app.*` only — creation commanded, **verification pending** (runbook step 0).
+- Real application DB reported by user: **`app`**, with tables `audit_log`, `categories`,
+  `files`, `note_tags`, `notes`, `tags`, `users`. The first backend maps tasks to `app.notes`.
+  User verified the completion column exists as **`done TINYINT(1) NOT NULL DEFAULT 0`**
+  (not the earlier proposed `is_done`). `category_id` is nullable; `content` is NOT NULL,
+  so the backend always supplies a string. See
+  [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md).
+- App account (audit S7): user verified `appuser'@'172.16.%` has
+  SELECT/INSERT/UPDATE/DELETE on `app.*`. TCP login and limited `SHOW DATABASES`
+  visibility still need a live check. Earlier `notes_app` grants are not sufficient.
 - **Restart procedure after full shutdown** (also scenario 7): stop nodes one at a time
   (`docker compose stop -t 60`); last stopped has `safe_to_bootstrap: 1` in
   `data/grastate.dat`. On restart: boot VMs gw→infra→manager→worker; on the chosen node
@@ -108,11 +117,15 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 - Replication ≠ backup: a DELETE replicates everywhere → scenario 5 needs scheduled dumps
   (increment 8).
 
-## 7. Garage (increment 5 — NEXT, prepared, not yet deployed)
+## 7. Garage (increment 5 — user-reported functional on A/B/C)
 
 - Goal: S3 object storage on the 3 infra VMs, zones a/b/c, `replication_factor = 3`,
   image `dxflrs/garage:v2.6.0`, host networking, dir `~/todo-garage`.
-- Full runbook: [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md); handoff:
+- User reports Garage functional on all sites. Collect acceptance evidence before
+  upload integration: `garage status`, `garage layout show`, bucket/key permissions,
+  and a cross-site S3 write/read test. See
+  [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md).
+- Full runbook: [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md); historical handoff:
   [SITE_C_GarageCluster.md](SITE_C_GarageCluster.md). Config templates in `infra/garage/`.
 - Ports 3900 (S3) / 3901 (RPC) open inter-site; admin 3903 localhost-only. Shared
   `rpc_secret` (openssl rand -hex 32), never in Git. No bootstrap order; connect nodes with
@@ -124,9 +137,13 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 
 ## 8. What remains (increments 6–10)
 
-6. **Traefik + To-Do app** as a Swarm stack on workers: app → Galera (managers' LAN IPs:3306,
-   `appuser`), app → Garage (S3), Traefik HTTPS + HTTP→HTTPS redirect (S6), non-root
-   container (S4), rolling update + rollback (scenario 6). Optional Ollama on worker-c.
+6. **Traefik + To-Do app** as a Swarm stack on workers. Backend contract is agreed:
+   Python Flask + Gunicorn, server-rendered Jinja2 HTML, PyMySQL, boto3 later, no CSS/JS,
+   pre-created alice/bob selection, tasks mapped to `app.notes`. The DB-only tasks backend
+   is implemented and offline-tested. Next task: `backend-live-prereq-and-worker-test`
+   (verify alice/bob, Galera health, appuser TCP; then temporary worker-c run). Uploads
+   are deferred until DB-only tasks work. Then Traefik HTTPS + HTTP→HTTPS redirect (S6),
+   non-root container (S4), rolling update + rollback (scenario 6). Optional Ollama on worker-c.
 7. **Observability**: Prometheus + Grafana, alerting (MTTD ≤ 60 s), KPI dashboards; Grafana
    admin password changed (S5).
 8. **Backups**: scheduled Galera dumps (RPO 5/15/30 min per group), restore drill for
@@ -160,11 +177,10 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 
 ## 9. Repo, workflow, conventions
 
-- Repo: `username24092005/Virtualisation_Projet`. Site A preview updates are on
-  `arena/91696b4e-virtualisation-projet` until integrated. Each Arena session must
-  use its own current branch from its latest session note, not historical branch
-  names in this document.
-  PR #1 (roadmap + Garage runbook + templates) **merged** into main.
+- Repo: `username24092005/Virtualisation_Projet`. Each Arena session must use its own
+  current branch from its latest session note, not historical branch names in this
+  document. This Site C update is on `arena/fa190166-virtualisation-projet`.
+  PRs #1–#5 have been merged into main, including the Site A preview package.
 - Layout: `docs/ROADMAP.md` (plan/status), `docs/runbooks/` (step-by-step guides),
   `infra/garage/` (config templates), `SITE_<X>_*.md` (per-task handoffs with YAML
   frontmatter: site, task_id, step, status, next_task, artifact_path, pushed),
@@ -189,16 +205,13 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 | VMs + LAN + routing/NAT/firewall (Tailscale dev WAN) | ✅ done (gw-a persistence loose end) |
 | DNS `cluster.lan` primary + 2 secondaries | ✅ done |
 | Swarm 3 managers + 3 workers, overlay | ✅ done |
-| Galera 3 nodes + `notes_app` | ✅ done (`appuser` verification pending) |
-| Garage | 🔜 prepared (runbook/configs merged), deployment pending |
-| Traefik + app | Site A static HTML preview verified on worker-a:8080 + Windows tunnel; backend/Traefik/Swarm app deployment not implemented |
+| Galera 3 nodes + real DB `app` | ✅ done; `appuser` grants on `app` verified, TCP check pending |
+| Garage | ✅ user-reported functional on A/B/C; acceptance evidence checklist pending |
+| Traefik + app | HTML previews reported functional on A/B/C; DB-only backend implemented/offline-tested; live worker test and Swarm/Traefik pending |
 | Monitoring / backups / hardening / HA tests / real-WAN switch | ⬜ not started |
 
-**Infrastructure next action:** execute/verify `docs/runbooks/05-garage.md` steps 0–9
-on the VMs (see `SITE_C_GarageCluster.md`); no new success evidence for Garage.
-
-**Application next action:** read `SITE_A_WorkerPreviewVerified.md`; agree backend
-scope and verify prerequisites (`backend-contract-and-prerequisites`). Site A preview
-is working through Windows SSH forwarding; direct Windows-to-worker reachability
-is not proven fixed. No additional frontend installation is needed before team
-planning. Keep HTML-only/no CSS/JS unless the team explicitly changes the requirement.
+**Application next action:** run the manager-c prerequisite block in
+[SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md): confirm `alice`/`bob`, Galera
+health, and `appuser` TCP access to `app`. Then do a temporary worker-c backend test.
+Keep no CSS/JS unless the team explicitly changes the requirement. Defer uploads.
+Three static previews are not one HA application.
