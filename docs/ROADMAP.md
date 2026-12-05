@@ -57,7 +57,9 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 - **Next application task:** `swarm-traefik-deploy-and-verify`. The shared Swarm/Traefik
   contract is locked and the HA code + stack + mini-CA runbook are added; see
   [SITE_C_SwarmTraefikContract.md](../SITE_C_SwarmTraefikContract.md) and
-  [docs/runbooks/07-swarm-traefik-commands.md](runbooks/07-swarm-traefik-commands.md).
+  [docs/runbooks/07-swarm-traefik-commands.md](runbooks/07-swarm-traefik-commands.md)
+  (per-site version:
+  [docs/runbooks/07-swarm-traefik-per-site-commands.md](runbooks/07-swarm-traefik-per-site-commands.md)).
   Hostname `todo.cluster.lan` (single URL), mini CA, per-worker `backend:<commit>` image,
   `DB_HOSTS` failover, one replica per site, Swarm secrets, gateway NAT 443→Traefik.
   Start with the read-only manager-c Swarm preflight. Uploads remain deferred. Three

@@ -68,11 +68,14 @@ idea as `backend:f36708d`, just the current hash.
     secrets, Traefik router `Host(`todo.cluster.lan`)` on websecure.
 - `traefik-dynamic.yaml`: TLS cert/key from Swarm secrets; default certificate.
 
-### Commands-only runbook
+### Commands-only runbooks
 
 - `docs/runbooks/07-swarm-traefik-commands.md`: preflight → site labels → mini CA →
   secrets/config → build on every worker → deploy → HTTPS/redirect verify → client CA +
   hosts → gateway NAT (preflight-first) → rolling update/rollback → optional cleanup.
+- `docs/runbooks/07-swarm-traefik-per-site-commands.md`: the same deployment grouped by
+  site/machine (shared manager-c parts, Site A/B/C worker build, per-site gateway and
+  Windows verification, rolling update/rollback, optional cleanup).
 
 ## Offline verification executed by the agent
 

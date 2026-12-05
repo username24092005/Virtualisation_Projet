@@ -401,6 +401,33 @@ class BackendConfigTests(unittest.TestCase):
         self.assertIn("PASS: health, select, create, list, toggle, ownership, delete", smoke)
         self.assertIn("smoke.py", (BACKEND / "Dockerfile").read_text())
 
+    def test_swarm_runbook_bash_blocks_syntax(self):
+        import re
+        import subprocess
+        import tempfile
+
+        runbooks = ROOT / "docs" / "runbooks"
+        for name in (
+            "07-swarm-traefik-commands.md",
+            "07-swarm-traefik-per-site-commands.md",
+        ):
+            text = (runbooks / name).read_text()
+            blocks = re.findall(r"```bash\n(.*?)```", text, re.S)
+            self.assertGreater(len(blocks), 0, name)
+            for block in blocks:
+                with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as handle:
+                    handle.write(block)
+                    path = handle.name
+                try:
+                    result = subprocess.run(
+                        ["bash", "-n", path], capture_output=True, text=True
+                    )
+                    self.assertEqual(
+                        result.returncode, 0, f"{name} bash block failed: {result.stderr}"
+                    )
+                finally:
+                    os.unlink(path)
+
 
 if __name__ == "__main__":
     unittest.main()
