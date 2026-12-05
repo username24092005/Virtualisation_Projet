@@ -3,7 +3,9 @@
 > Single entry point for any agent joining this project. Read this first, then the roadmap
 > ([docs/ROADMAP.md](docs/ROADMAP.md)) and the active site handoff (`SITE_<X>_*.md`).
 > Last updated: 2026-12-04, with Site A HTML preview and Windows tunnel access
-> verified by user evidence. Garage remains prepared/unverified; full app stack pending.
+> verified by user evidence. Latest supplied Garage output confirms 3 healthy nodes
+> and a three-zone layout v1; cross-site S3 tests remain pending; full app stack pending.
+> Component explanations and incident checks: [SITE_A_ProjectOperationsGuide.md](SITE_A_ProjectOperationsGuide.md).
 > Current Site A handoff: [SITE_A_WorkerPreviewVerified.md](SITE_A_WorkerPreviewVerified.md).
 
 ## 1. The project in one paragraph
@@ -108,8 +110,14 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 - Replication ≠ backup: a DELETE replicates everywhere → scenario 5 needs scheduled dumps
   (increment 8).
 
-## 7. Garage (increment 5 — NEXT, prepared, not yet deployed)
+## 7. Garage (increment 5 — membership/layout verified; S3 test pending)
 
+- Latest user output (VM log timestamp 2026-12-05): 3 healthy v2.6.0 nodes, zones
+  a/b/c, layout version 1, maximum zone redundancy, ResyncQueue 0. This confirms
+  membership/layout from infra-a's view, not bucket permissions or object replication
+  end-to-end. Cross-site S3 upload/read test and RF=3 live config verification remain
+  pending. Infra-c reports 1.9 GiB backing-disk availability versus 4.7 GiB assigned;
+  check real free space before load/capacity tests. See `SITE_A_ProjectOperationsGuide.md`.
 - Goal: S3 object storage on the 3 infra VMs, zones a/b/c, `replication_factor = 3`,
   image `dxflrs/garage:v2.6.0`, host networking, dir `~/todo-garage`.
 - Full runbook: [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md); handoff:
@@ -190,12 +198,14 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 | DNS `cluster.lan` primary + 2 secondaries | ✅ done |
 | Swarm 3 managers + 3 workers, overlay | ✅ done |
 | Galera 3 nodes + `notes_app` | ✅ done (`appuser` verification pending) |
-| Garage | 🔜 prepared (runbook/configs merged), deployment pending |
+| Garage | User output confirms 3 healthy nodes + three-zone layout v1; S3 cross-site test/permissions pending |
 | Traefik + app | Site A static HTML preview verified on worker-a:8080 + Windows tunnel; backend/Traefik/Swarm app deployment not implemented |
 | Monitoring / backups / hardening / HA tests / real-WAN switch | ⬜ not started |
 
-**Infrastructure next action:** execute/verify `docs/runbooks/05-garage.md` steps 0–9
-on the VMs (see `SITE_C_GarageCluster.md`); no new success evidence for Garage.
+**Infrastructure next action:** verify existing bucket/key permissions and run the
+cross-site S3 test in `SITE_A_ProjectOperationsGuide.md`; do not repeat initialization
+or reapply layout version 1. Check RF=3 in live configs and investigate infra-c free space.
+Remote least-privilege `appuser` verification remains pending.
 
 **Application next action:** read `SITE_A_WorkerPreviewVerified.md`; agree backend
 scope and verify prerequisites (`backend-contract-and-prerequisites`). Site A preview

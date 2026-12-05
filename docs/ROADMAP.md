@@ -13,7 +13,7 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 | 2 | DNS: bind9 primary infra-a, secondaries infra-b/c, zone `cluster.lan`, zone transfers | ✅ done |
 | 3 | Docker Swarm: 3 managers + 3 workers, overlay network tested | ✅ done |
 | 4 | Galera: 3× MariaDB 11.4 (Docker, host network) on managers, `cluster-lan`, size 3 / Primary / Synced, test DB `notes_app` | ✅ done — loose end: `appuser` account (see below) |
-| 5 | **Garage: 3-node S3 object storage on the infra VMs, zones a/b/c, replication factor 3** | 🔜 **NEXT** — runbook: [runbooks/05-garage.md](runbooks/05-garage.md) |
+| 5 | **Garage: 3-node S3 object storage on the infra VMs, zones a/b/c, replication factor 3** | Membership/layout verified in user output: 3 healthy nodes, zones a/b/c, layout v1; RF live config + S3 permissions/cross-site object test pending |
 | 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | Partial preparation: Site A static HTML preview verified; backend/Swarm/Traefik not implemented |
 | 7 | Observability: Prometheus + Grafana, alerts (MTTD), KPI dashboards (availability, p95, N+1 margin) | ⬜ |
 | 8 | Backups: scheduled Galera dumps + restore procedure (scenario 5, RPO 5/15/30 min), Garage metadata snapshots | ⬜ |
@@ -48,3 +48,14 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
   and `infra/frontend/deploy-preview.sh a|b|c`. Site A is already verified; B/C
   copies are optional and their deployment is pending. These independent previews
   are not a shared HA application and do not block backend planning.
+
+## Latest Garage evidence and troubleshooting reference
+
+- Supplied VM log timestamps: 2026-12-05. `garage status` shows three healthy v2.6.0
+  nodes and zero queued resync items; layout v1 reports maximum zone redundancy.
+- This supersedes earlier prepared-only Garage status, but not the pending S3
+  acceptance test. Do not rerun initialization/layout apply to troubleshoot.
+- Infra-c reports 1.9 GiB available disk vs 4.7 GiB assigned capacity; inspect disk
+  headroom before filling storage. Assigned/usable layout capacity is not free space.
+- [Project operations guide](../SITE_A_ProjectOperationsGuide.md): Docker concepts,
+  component purpose/failure impact, safe verification commands, exact next S3 test.

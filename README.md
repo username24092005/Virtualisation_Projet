@@ -9,6 +9,13 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 - **Active handoff (site C):** [SITE_C_GarageCluster.md](SITE_C_GarageCluster.md)
 - Config templates: [infra/garage/](infra/garage/)
 
+## Understanding and troubleshooting
+
+- **[Project operations guide](SITE_A_ProjectOperationsGuide.md):** images vs containers,
+  each component's purpose, failure impact, verification commands and expected results.
+- Latest Garage evidence: 3 healthy nodes, zones a/b/c, layout v1; S3 upload/read
+  verification remains pending. The guide explains the output and disk-capacity limits.
+
 ## Commands-first version 2 — Sites A, B, C
 
 - **[All per-site worker, gateway, and Windows commands](SITE_A_MultiSiteHtmlPreview.md)**
