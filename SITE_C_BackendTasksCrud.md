@@ -2,13 +2,18 @@
 site: C
 task_id: backend-tasks-crud-galera
 step: 6
-status: in_progress
-next_task: backend-live-prereq-and-worker-test
+status: completed
+next_task: swarm-traefik-shared-app
 artifact_path: SITE_C_BackendTasksCrud.md
 pushed: true
 ---
 
 # Site C — HTML-only tasks backend implemented, live verification pending
+
+> Superseded as the active handoff by
+> [SITE_C_BackendAllSitesReported.md](SITE_C_BackendAllSitesReported.md): the temporary
+> backend is now user-reported successful on A/B/C. This file remains the implementation
+> and offline-test record.
 
 ## Mental model & goal
 

@@ -12,9 +12,9 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 | 1 | Inter-site network: routing, NAT (no masquerade between sites), nftables firewalls | ✅ done (via Tailscale in dev) |
 | 2 | DNS: bind9 primary infra-a, secondaries infra-b/c, zone `cluster.lan`, zone transfers | ✅ done |
 | 3 | Docker Swarm: 3 managers + 3 workers, overlay network tested | ✅ done |
-| 4 | Galera: 3× MariaDB 11.4 (Docker, host network) on managers, `cluster-lan`, size 3 / Primary / Synced; earlier test DB `notes_app`, real application DB `app` | ✅ done — `appuser` grants on `app` verified; TCP check pending |
+| 4 | Galera: 3× MariaDB 11.4 (Docker, host network) on managers, `cluster-lan`, size 3 / Primary / Synced; earlier test DB `notes_app`, real application DB `app` | ✅ done — `appuser` grants verified; all-site backend success user-reported |
 | 5 | **Garage: 3-node S3 object storage on the infra VMs, zones a/b/c, replication factor 3** | ✅ user-reported functional on A/B/C — evidence checklist: [SITE_C_SitePreviewAndGarageReported.md](../SITE_C_SitePreviewAndGarageReported.md) |
-| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | 🔜 **NEXT** — DB-only backend implemented/offline-tested; next: `backend-live-prereq-and-worker-test`; uploads deferred; Swarm/Traefik not implemented |
+| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | 🔜 **NEXT** — temporary backend reported success on A/B/C; next: `swarm-traefik-shared-app`; uploads deferred; shared Swarm/Traefik not implemented |
 | 7 | Observability: Prometheus + Grafana, alerts (MTTD), KPI dashboards (availability, p95, N+1 margin) | ⬜ |
 | 8 | Backups: scheduled Galera dumps + restore procedure (scenario 5, RPO 5/15/30 min), Garage metadata snapshots | ⬜ |
 | 9 | Security hardening for the audit: SSH keys only, rotate all `CHANGE_ME_*` passwords, non-root app containers, secrets out of Git/stack files, nmap surface check, Grafana admin password, Docker API unreachable | ⬜ |
@@ -22,9 +22,9 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 
 ## Loose ends to close before / during increment 6
 
-- [x] **Galera `appuser` grants on `app`** verified by user output (audit S7). TCP login/visibility check still pending.
+- [x] **Galera `appuser` grants on `app`** verified by user output (audit S7). TCP login is user-reported working via all-site backend success; explicit evidence capture still pending.
 - [x] `app.notes` schema inspected; completion column exists as **`done`** (not `is_done`).
-- [ ] Confirm `alice`/`bob` exist in `app.users` and recheck Galera health before live backend test.
+- [x] `alice`/`bob` existence and Galera health are user-reported sufficient for backend success on A/B/C; explicit evidence capture still pending.
 - [ ] Collect Garage acceptance evidence before uploads: `garage status`, `layout show`, bucket/key, cross-site S3 object test.
 - [ ] Collect all-site preview evidence: worker HTTP 200, site label, non-root/read-only, gateway/Windows tunnel.
 - [ ] gw-a: make nftables rules persistent across reboot (noted in the team context).
@@ -54,10 +54,20 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
   functional on all sites. See [SITE_C_SitePreviewAndGarageReported.md](../SITE_C_SitePreviewAndGarageReported.md).
 - This is a reported milestone, not sandbox-verified lab evidence. Collect the
   checklist outputs before production/HA acceptance.
-- **Next application task:** `backend-live-prereq-and-worker-test`. The DB-only backend is
-  implemented in `app/backend/` and offline-tested; see
-  [SITE_C_BackendTasksCrud.md](../SITE_C_BackendTasksCrud.md). Commands-only all-site
-  edition: [docs/runbooks/06-backend-commands.md](runbooks/06-backend-commands.md). Contract: Flask/Gunicorn,
-  Jinja2 HTML, PyMySQL, no CSS/JS, pre-created alice/bob selection, tasks mapped to `app.notes`,
-  uploads deferred. User verified `appuser` grants on `app` and the live `done` column.
-  Remaining gate: alice/bob existence, Galera health, appuser TCP, then temporary worker-c run.
+- **Next application task:** `swarm-traefik-shared-app`. The temporary DB-only backend is
+  reported successful on Sites A, B, and C; see
+  [SITE_C_BackendAllSitesReported.md](../SITE_C_BackendAllSitesReported.md). Commands-only
+  temporary backend edition: [docs/runbooks/06-backend-commands.md](runbooks/06-backend-commands.md).
+  Next: Swarm preflight, shared Swarm service, Traefik HTTPS/redirect, secrets, DB failover,
+  rolling update/rollback. Uploads remain deferred. Three temporary worker backends are not
+  one HA application.
+
+## All-site temporary backend milestone (user-reported)
+
+- User reports Site C backend success with all backend functionalities working, and
+  Sites A/B also reported success. See
+  [SITE_C_BackendAllSitesReported.md](../SITE_C_BackendAllSitesReported.md).
+- This is a reported milestone, not sandbox-verified lab evidence. Capture worker health,
+  smoke PASS, browser CRUD, and cross-manager Galera visibility before final HA acceptance.
+- **Next application task:** `swarm-traefik-shared-app`, starting with read-only Swarm
+  preflight on manager-c. Do not skip the hostname/TLS/image/DB-failover/secrets contract.
