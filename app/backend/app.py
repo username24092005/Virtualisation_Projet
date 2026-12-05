@@ -12,16 +12,16 @@ No CSS and no JavaScript are emitted.
 
 from __future__ import annotations
 
-import os
-
 from flask import Flask, abort, redirect, render_template, request, session, url_for
 
-from db import ALLOWED_USERNAMES, Database, DatabaseError
+from db import ALLOWED_USERNAMES, Database, DatabaseError, read_secret
 
 
 def create_app(database=None, secret_key: str | None = None) -> Flask:
     app = Flask(__name__)
-    app.config["SECRET_KEY"] = secret_key or os.environ.get("SECRET_KEY")
+    app.config["SECRET_KEY"] = secret_key or read_secret(
+        "SECRET_KEY", "SECRET_KEY_FILE", "/run/secrets/secret_key"
+    )
     if not app.config["SECRET_KEY"]:
         raise RuntimeError("SECRET_KEY is required; inject it privately at runtime")
     app.config["DATABASE"] = database if database is not None else Database.from_env()

@@ -14,7 +14,7 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 | 3 | Docker Swarm: 3 managers + 3 workers, overlay network tested | ✅ done |
 | 4 | Galera: 3× MariaDB 11.4 (Docker, host network) on managers, `cluster-lan`, size 3 / Primary / Synced; earlier test DB `notes_app`, real application DB `app` | ✅ done — `appuser` grants verified; all-site backend success user-reported |
 | 5 | **Garage: 3-node S3 object storage on the infra VMs, zones a/b/c, replication factor 3** | ✅ user-reported functional on A/B/C — evidence checklist: [SITE_C_SitePreviewAndGarageReported.md](../SITE_C_SitePreviewAndGarageReported.md) |
-| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | 🔜 **NEXT** — temporary backend reported success on A/B/C; next: `swarm-traefik-shared-app`; uploads deferred; shared Swarm/Traefik not implemented |
+| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | 🔜 **NEXT** — contract locked; DB failover + secret-file code, Swarm stack, mini-CA runbook added; next: `swarm-traefik-deploy-and-verify`; uploads deferred |
 | 7 | Observability: Prometheus + Grafana, alerts (MTTD), KPI dashboards (availability, p95, N+1 margin) | ⬜ |
 | 8 | Backups: scheduled Galera dumps + restore procedure (scenario 5, RPO 5/15/30 min), Garage metadata snapshots | ⬜ |
 | 9 | Security hardening for the audit: SSH keys only, rotate all `CHANGE_ME_*` passwords, non-root app containers, secrets out of Git/stack files, nmap surface check, Grafana admin password, Docker API unreachable | ⬜ |
@@ -54,13 +54,14 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
   functional on all sites. See [SITE_C_SitePreviewAndGarageReported.md](../SITE_C_SitePreviewAndGarageReported.md).
 - This is a reported milestone, not sandbox-verified lab evidence. Collect the
   checklist outputs before production/HA acceptance.
-- **Next application task:** `swarm-traefik-shared-app`. The temporary DB-only backend is
-  reported successful on Sites A, B, and C; see
-  [SITE_C_BackendAllSitesReported.md](../SITE_C_BackendAllSitesReported.md). Commands-only
-  temporary backend edition: [docs/runbooks/06-backend-commands.md](runbooks/06-backend-commands.md).
-  Next: Swarm preflight, shared Swarm service, Traefik HTTPS/redirect, secrets, DB failover,
-  rolling update/rollback. Uploads remain deferred. Three temporary worker backends are not
-  one HA application.
+- **Next application task:** `swarm-traefik-deploy-and-verify`. The shared Swarm/Traefik
+  contract is locked and the HA code + stack + mini-CA runbook are added; see
+  [SITE_C_SwarmTraefikContract.md](../SITE_C_SwarmTraefikContract.md) and
+  [docs/runbooks/07-swarm-traefik-commands.md](runbooks/07-swarm-traefik-commands.md).
+  Hostname `todo.cluster.lan` (single URL), mini CA, per-worker `backend:<commit>` image,
+  `DB_HOSTS` failover, one replica per site, Swarm secrets, gateway NAT 443→Traefik.
+  Start with the read-only manager-c Swarm preflight. Uploads remain deferred. Three
+  temporary worker backends are not one HA application.
 
 ## All-site temporary backend milestone (user-reported)
 

@@ -288,6 +288,72 @@ class BackendSqlTests(unittest.TestCase):
             self.assertNotIn("101", sql)
 
 
+class BackendFailoverTests(unittest.TestCase):
+    def test_connect_tries_hosts_in_order_until_one_succeeds(self):
+        attempted = []
+        log = []
+        modules = fake_pymysql_modules(log)
+        pymysql_mod = modules["pymysql"]
+        MySQLError = pymysql_mod.err.MySQLError
+
+        def connect(**kwargs):
+            attempted.append(kwargs["host"])
+            if kwargs["host"] == "172.16.2.11":
+                raise MySQLError("site A manager down")
+            return FakeConnection(log)
+
+        pymysql_mod.connect = connect
+        with mock.patch.dict(sys.modules, modules):
+            db = backend_db.Database(
+                ["172.16.2.11", "172.16.1.11", "172.16.3.11"],
+                3306, "appuser", "secret", "app",
+            )
+            db.list_tasks(7)
+        self.assertEqual(attempted, ["172.16.2.11", "172.16.1.11"])
+        self.assertEqual(log[-1][1], (7,))
+
+    def test_connect_raises_when_all_hosts_fail(self):
+        modules = fake_pymysql_modules([])
+        pymysql_mod = modules["pymysql"]
+        MySQLError = pymysql_mod.err.MySQLError
+
+        def connect(**kwargs):
+            raise MySQLError("all managers down")
+
+        pymysql_mod.connect = connect
+        with mock.patch.dict(sys.modules, modules):
+            db = backend_db.Database(
+                ["172.16.2.11", "172.16.1.11"], 3306, "appuser", "secret", "app",
+            )
+            with self.assertRaises(backend_db.DatabaseError):
+                db.list_tasks(7)
+
+    def test_db_hosts_env_parsed_and_trimmed(self):
+        env = {"DB_PASSWORD": "secret", "DB_HOSTS": "172.16.2.11, 172.16.1.11 ,172.16.3.11"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            db = backend_db.Database.from_env()
+        self.assertEqual(db.hosts, ["172.16.2.11", "172.16.1.11", "172.16.3.11"])
+
+    def test_db_host_single_host_backward_compatible(self):
+        env = {"DB_PASSWORD": "secret", "DB_HOST": "172.16.3.11"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            db = backend_db.Database.from_env()
+        self.assertEqual(db.hosts, ["172.16.3.11"])
+
+    def test_password_read_from_secret_file(self):
+        import tempfile
+
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as handle:
+            handle.write("file-secret\n")
+            path = handle.name
+        try:
+            with mock.patch.dict(os.environ, {"DB_PASSWORD_FILE": path}, clear=True):
+                db = backend_db.Database.from_env()
+            self.assertEqual(db.password, "file-secret")
+        finally:
+            os.unlink(path)
+
+
 class BackendConfigTests(unittest.TestCase):
     def test_database_password_required_from_env(self):
         with mock.patch.dict(os.environ, {}, clear=True):
@@ -299,6 +365,20 @@ class BackendConfigTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(RuntimeError):
                 backend_app.create_app(database=FakeDatabase())
+
+    @unittest.skipUnless(HAVE_FLASK, "Flask is not installed")
+    def test_secret_key_read_from_secret_file(self):
+        import tempfile
+
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as handle:
+            handle.write("file-secret-key\n")
+            path = handle.name
+        try:
+            with mock.patch.dict(os.environ, {"SECRET_KEY_FILE": path}, clear=True):
+                app = backend_app.create_app(database=FakeDatabase())
+            self.assertEqual(app.config["SECRET_KEY"], "file-secret-key")
+        finally:
+            os.unlink(path)
 
     def test_migration_uses_live_done_column(self):
         sql = (ROOT / "infra" / "backend" / "migrations" / "001_add_notes_done.sql").read_text()

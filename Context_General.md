@@ -4,8 +4,9 @@
 > ([docs/ROADMAP.md](docs/ROADMAP.md)) and the active site handoff (`SITE_<X>_*.md`).
 > Last updated: 2026-12-04, from Site C's session. User reports HTML previews functional
 > on A/B/C, Garage functional on all sites, and the temporary DB-only backend successful
-> on A/B/C. Next task: shared Swarm service + Traefik (`swarm-traefik-shared-app`).
-> Current Site C backend handoff: [SITE_C_BackendAllSitesReported.md](SITE_C_BackendAllSitesReported.md).
+> on A/B/C. Shared Swarm/Traefik contract is locked; HA code + stack + mini-CA runbook
+> added. Next task: `swarm-traefik-deploy-and-verify`.
+> Current Site C handoff: [SITE_C_SwarmTraefikContract.md](SITE_C_SwarmTraefikContract.md).
 
 ## 1. The project in one paragraph
 
@@ -140,10 +141,13 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 6. **Traefik + To-Do app** as a Swarm stack on workers. Backend contract is agreed:
    Python Flask + Gunicorn, server-rendered Jinja2 HTML, PyMySQL, boto3 later, no CSS/JS,
    pre-created alice/bob selection, tasks mapped to `app.notes`. The temporary DB-only
-   backend is reported successful on A/B/C. Next task: `swarm-traefik-shared-app`
-   (Swarm preflight, shared service, Traefik HTTPS/redirect, Swarm secrets, DB failover,
-   rolling update/rollback). Uploads remain deferred until the shared DB-only app is
-   verified. Optional Ollama on worker-c.
+   backend is reported successful on A/B/C. Shared Swarm/Traefik contract is locked:
+   hostname `todo.cluster.lan` (single URL), mini CA + signed cert, per-worker
+   `backend:<commit>` image, `DB_HOSTS` multi-manager failover, one replica per site via
+   `node.labels.site`, Swarm secrets, gateway NAT 443→Traefik. Backend failover +
+   secret-file code, `infra/backend/stack.yaml`, and runbook 07 are added. Next task:
+   `swarm-traefik-deploy-and-verify` (start with read-only manager-c Swarm preflight).
+   Uploads remain deferred until the shared DB-only app is verified. Optional Ollama on worker-c.
 7. **Observability**: Prometheus + Grafana, alerting (MTTD ≤ 60 s), KPI dashboards; Grafana
    admin password changed (S5).
 8. **Backups**: scheduled Galera dumps (RPO 5/15/30 min per group), restore drill for
@@ -210,8 +214,10 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 | Traefik + app | HTML previews and temporary DB-only backend reported successful on A/B/C; shared Swarm/Traefik pending |
 | Monitoring / backups / hardening / HA tests / real-WAN switch | ⬜ not started |
 
-**Application next action:** start `swarm-traefik-shared-app` (see
-[SITE_C_BackendAllSitesReported.md](SITE_C_BackendAllSitesReported.md)). Run the
-read-only manager-c Swarm preflight, then agree hostname/TLS/image distribution/DB
-failover/secrets/placement. Keep no CSS/JS unless the team explicitly changes the
-requirement. Defer uploads. Three temporary worker backends are not one HA application.
+**Application next action:** start `swarm-traefik-deploy-and-verify` (see
+[SITE_C_SwarmTraefikContract.md](SITE_C_SwarmTraefikContract.md) and
+[docs/runbooks/07-swarm-traefik-commands.md](docs/runbooks/07-swarm-traefik-commands.md)).
+The contract is locked; run the read-only manager-c Swarm preflight, then label workers,
+generate the mini CA, create Swarm secrets, build `backend:<commit>` on every worker, and
+deploy the stack. Keep no CSS/JS unless the team explicitly changes the requirement.
+Defer uploads. Three temporary worker backends are not one HA application.

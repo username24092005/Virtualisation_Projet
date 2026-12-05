@@ -1,0 +1,130 @@
+version: "3.8"
+
+# Shared HA To-Do stack: Traefik (global on workers) + app (3 replicas, one per site).
+#
+# Prerequisites (see docs/runbooks/07-swarm-traefik-commands.md):
+#   - workers labeled site=a/b/c
+#   - external secrets: db_password, secret_key, todo_tls_cert, todo_tls_key
+#   - external config: traefik_dynamic
+#   - backend:<commit> image built on EVERY worker; traefik:v3.8.0 pulled on every worker
+#
+# Deploy from a manager (local images, no registry):
+#   TAG=$(git rev-parse --short HEAD)
+#   sed -i "s|image: backend:DEPLOY_TAG|image: backend:$TAG|" infra/backend/stack.yaml
+#   sudo docker stack deploy -c infra/backend/stack.yaml --resolve-image never todo
+#
+# DEPLOY_TAG is a placeholder replaced with the commit tag you built on the workers.
+
+networks:
+  todo-net:
+    driver: overlay
+    driver_opts:
+      com.docker.network.driver.mtu: "1200"
+
+secrets:
+  db_password:
+    external: true
+  secret_key:
+    external: true
+  todo_tls_cert:
+    external: true
+  todo_tls_key:
+    external: true
+
+configs:
+  traefik_dynamic:
+    external: true
+
+services:
+  traefik:
+    image: traefik:v3.8.0
+    command:
+      - --providers.swarm=true
+      - --providers.swarm.endpoint=unix:///var/run/docker.sock
+      - --providers.swarm.exposedByDefault=false
+      - --providers.swarm.network=todo-net
+      - --providers.file.filename=/etc/traefik/dynamic.yaml
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.web.http.redirections.entryPoint.to=websecure
+      - --entrypoints.web.http.redirections.entryPoint.scheme=https
+      - --entrypoints.web.http.redirections.entryPoint.permanent=true
+      - --api.dashboard=false
+      - --log.level=INFO
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: host
+      - target: 443
+        published: 443
+        protocol: tcp
+        mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    secrets:
+      - todo_tls_cert
+      - todo_tls_key
+    configs:
+      - source: traefik_dynamic
+        target: /etc/traefik/dynamic.yaml
+    networks:
+      - todo-net
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.role == worker
+      restart_policy:
+        condition: any
+
+  app:
+    image: backend:DEPLOY_TAG
+    environment:
+      DB_HOSTS: "172.16.2.11,172.16.1.11,172.16.3.11"
+      DB_PORT: "3306"
+      DB_USER: "appuser"
+      DB_NAME: "app"
+      DB_PASSWORD_FILE: "/run/secrets/db_password"
+      SECRET_KEY_FILE: "/run/secrets/secret_key"
+    secrets:
+      - db_password
+      - secret_key
+    networks:
+      - todo-net
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status==200 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      replicas: 3
+      placement:
+        max_replicas_per_node: 1
+        constraints:
+          - node.role == worker
+        preferences:
+          - spread: node.labels.site
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+        order: stop-first
+      restart_policy:
+        condition: any
+      labels:
+        - traefik.enable=true
+        - traefik.swarm.network=todo-net
+        - traefik.http.routers.todo.rule=Host(`todo.cluster.lan`)
+        - traefik.http.routers.todo.entrypoints=websecure
+        - traefik.http.routers.todo.tls=true
+        - traefik.http.services.todo.loadbalancer.server.port=8000
