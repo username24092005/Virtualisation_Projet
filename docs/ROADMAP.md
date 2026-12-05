@@ -12,9 +12,9 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 | 1 | Inter-site network: routing, NAT (no masquerade between sites), nftables firewalls | ✅ done (via Tailscale in dev) |
 | 2 | DNS: bind9 primary infra-a, secondaries infra-b/c, zone `cluster.lan`, zone transfers | ✅ done |
 | 3 | Docker Swarm: 3 managers + 3 workers, overlay network tested | ✅ done |
-| 4 | Galera: 3× MariaDB 11.4 (Docker, host network) on managers, `cluster-lan`, size 3 / Primary / Synced, test DB `notes_app` | ✅ done — loose end: `appuser` account (see below) |
+| 4 | Galera: 3× MariaDB 11.4 (Docker, host network) on managers, `cluster-lan`, size 3 / Primary / Synced; earlier test DB `notes_app`, real application DB `app` | ✅ done — loose end: `appuser` access to `app` (see below) |
 | 5 | **Garage: 3-node S3 object storage on the infra VMs, zones a/b/c, replication factor 3** | ✅ user-reported functional on A/B/C — evidence checklist: [SITE_C_SitePreviewAndGarageReported.md](../SITE_C_SitePreviewAndGarageReported.md) |
-| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | 🔜 **NEXT** — start with `backend-contract-and-prerequisites`; static previews reported on A/B/C, backend/Swarm/Traefik not implemented |
+| 6 | Traefik + To-Do app as a Swarm stack on the workers (HTTPS, HTTP→HTTPS redirect, rolling update/rollback) | 🔜 **NEXT** — backend contract agreed; next: `backend-tasks-crud-galera`; uploads deferred; Swarm/Traefik not implemented |
 | 7 | Observability: Prometheus + Grafana, alerts (MTTD), KPI dashboards (availability, p95, N+1 margin) | ⬜ |
 | 8 | Backups: scheduled Galera dumps + restore procedure (scenario 5, RPO 5/15/30 min), Garage metadata snapshots | ⬜ |
 | 9 | Security hardening for the audit: SSH keys only, rotate all `CHANGE_ME_*` passwords, non-root app containers, secrets out of Git/stack files, nmap surface check, Grafana admin password, Docker API unreachable | ⬜ |
@@ -22,9 +22,10 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
 
 ## Loose ends to close before / during increment 6
 
-- [ ] **Galera `appuser`** (limited account for the app, audit S7) — verify before SQL integration.
-- [ ] Verify the `notes_app.notes` rows inserted correctly after the foreign-key fix (ids are not 1,2,3 under Galera).
-- [ ] Collect Garage acceptance evidence: `garage status`, `layout show`, bucket/key, cross-site S3 object test.
+- [ ] **Galera `appuser`** must target the real application database `app`, not only `notes_app` (audit S7).
+- [ ] Confirm `SHOW CREATE TABLE app.notes/users/categories` and existence of `alice`/`bob`.
+- [ ] Add/confirm a completion column for tasks: proposed `app.notes.is_done TINYINT(1) NOT NULL DEFAULT 0`.
+- [ ] Collect Garage acceptance evidence before uploads: `garage status`, `layout show`, bucket/key, cross-site S3 object test.
 - [ ] Collect all-site preview evidence: worker HTTP 200, site label, non-root/read-only, gateway/Windows tunnel.
 - [ ] gw-a: make nftables rules persistent across reboot (noted in the team context).
 - [ ] Keep a note of every Tailscale-specific setting to revert for the real WAN (increment 10).
@@ -53,6 +54,7 @@ Dev WAN = Tailscale subnet routers on the 3 gws. Final WAN = shared Wi-Fi + stat
   functional on all sites. See [SITE_C_SitePreviewAndGarageReported.md](../SITE_C_SitePreviewAndGarageReported.md).
 - This is a reported milestone, not sandbox-verified lab evidence. Collect the
   checklist outputs before production/HA acceptance.
-- **Next application task:** `backend-contract-and-prerequisites`, then a DB-backed
-  HTML-only backend, then shared Swarm/Traefik deployment. Do not skip the contract
-  and prerequisite gate.
+- **Next application task:** `backend-tasks-crud-galera`. The backend contract is agreed
+  in [SITE_C_BackendContractAgreed.md](../SITE_C_BackendContractAgreed.md): Flask/Gunicorn,
+  Jinja2 HTML, PyMySQL, no CSS/JS, pre-created alice/bob selection, tasks mapped to `app.notes`,
+  uploads deferred. Verify `appuser` on `app` and add/confirm `is_done` before live integration.

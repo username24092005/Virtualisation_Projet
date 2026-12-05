@@ -3,8 +3,9 @@
 > Single entry point for any agent joining this project. Read this first, then the roadmap
 > ([docs/ROADMAP.md](docs/ROADMAP.md)) and the active site handoff (`SITE_<X>_*.md`).
 > Last updated: 2026-12-04, from Site C's session. User reports HTML previews functional
-> on A/B/C and Garage functional on all sites. Next task: backend contract/prerequisites.
-> Current Site C milestone handoff: [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md).
+> on A/B/C and Garage functional on all sites. Backend contract is agreed; next task:
+> DB-backed HTML-only tasks CRUD against Galera database `app`.
+> Current Site C backend handoff: [SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md).
 
 ## 1. The project in one paragraph
 
@@ -93,11 +94,17 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 - **Passwords are still the lab placeholders** `CHANGE_ME_ROOT` / `CHANGE_ME_SST` (and
   `CHANGE_ME_APP` for the app account). They replicate from A's data; rotate them together
   before the audit (S3/S5/S7), never commit them.
-- Test DB `notes_app`: tables `users(id, username)`, `notes(id, user_id FK, content)`, rows
-  for alice/bob. **Galera auto-increment gotcha:** with 3 nodes each node uses a different
+- Earlier test DB `notes_app`: tables `users(id, username)`, `notes(id, user_id FK, content)`,
+  rows for alice/bob. **Galera auto-increment gotcha:** with 3 nodes each node uses a different
   offset/step (ids like 3, 6, … on C) — never assume ids 1,2,3; look up by name.
-- App account (audit S7): `appuser'@'172.16.%` with SELECT/INSERT/UPDATE/DELETE on
-  `notes_app.*` only — creation commanded, **verification pending** (runbook step 0).
+- Real application DB reported by user: **`app`**, with tables `audit_log`, `categories`,
+  `files`, `note_tags`, `notes`, `tags`, `users`. The first backend maps tasks to `app.notes`.
+  The provided `notes` schema lacks a completion column; proposed additive migration is
+  `is_done TINYINT(1) NOT NULL DEFAULT 0`. See
+  [SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md).
+- App account (audit S7): `appuser'@'172.16.%` must have SELECT/INSERT/UPDATE/DELETE on
+  the real application database `app`. Earlier `notes_app` grants are not sufficient for
+  the backend. Verification pending.
 - **Restart procedure after full shutdown** (also scenario 7): stop nodes one at a time
   (`docker compose stop -t 60`); last stopped has `safe_to_bootstrap: 1` in
   `data/grastate.dat`. On restart: boot VMs gw→infra→manager→worker; on the chosen node
@@ -128,11 +135,11 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 
 ## 8. What remains (increments 6–10)
 
-6. **Traefik + To-Do app** as a Swarm stack on workers. Start with
-   `backend-contract-and-prerequisites`: agree stack, HTML-only CRUD/auth, schema,
-   secrets, and verify Galera/appuser + Garage evidence. Then implement a server-rendered
-   HTML backend: app → Galera (managers' LAN IPs:3306, `appuser`), app → Garage (S3)
-   if uploads are in scope. Then Traefik HTTPS + HTTP→HTTPS redirect (S6), non-root
+6. **Traefik + To-Do app** as a Swarm stack on workers. Backend contract is agreed:
+   Python Flask + Gunicorn, server-rendered Jinja2 HTML, PyMySQL, boto3 later, no CSS/JS,
+   pre-created alice/bob selection, tasks mapped to `app.notes`. Next task:
+   `backend-tasks-crud-galera` (list/add/complete/delete). Uploads are deferred until
+   DB-only tasks work. Then Traefik HTTPS + HTTP→HTTPS redirect (S6), non-root
    container (S4), rolling update + rollback (scenario 6). Optional Ollama on worker-c.
 7. **Observability**: Prometheus + Grafana, alerting (MTTD ≤ 60 s), KPI dashboards; Grafana
    admin password changed (S5).
@@ -197,12 +204,12 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 | Swarm 3 managers + 3 workers, overlay | ✅ done |
 | Galera 3 nodes + `notes_app` | ✅ done (`appuser` verification pending) |
 | Garage | ✅ user-reported functional on A/B/C; acceptance evidence checklist pending |
-| Traefik + app | HTML previews reported functional on A/B/C; backend/Traefik/Swarm app deployment not implemented |
+| Traefik + app | HTML previews reported functional on A/B/C; backend contract agreed; backend/Traefik/Swarm app deployment not implemented |
 | Monitoring / backups / hardening / HA tests / real-WAN switch | ⬜ not started |
 
-**Application next action:** start `backend-contract-and-prerequisites` (see
-[SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md)).
-Agree backend stack, HTML-only CRUD/auth, schema, and secret handling; verify
-Galera/appuser and Garage evidence before integration. Keep HTML-only/no CSS/JS
-unless the team explicitly changes the requirement. Three static previews are not
-one HA application.
+**Application next action:** start `backend-tasks-crud-galera` (see
+[SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md)). Verify `appuser`
+on database `app`, confirm `alice`/`bob`, and add/confirm `app.notes.is_done` before live
+integration. Implement HTML-only list/add/complete/delete first; defer uploads. Keep
+no CSS/JS unless the team explicitly changes the requirement. Three static previews are
+not one HA application.

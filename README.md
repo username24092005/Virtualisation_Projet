@@ -5,9 +5,9 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 
 - **Full project context (start here):** [Context_General.md](Context_General.md)
 - **Roadmap & current state:** [docs/ROADMAP.md](docs/ROADMAP.md)
-- **Next step (increment 6 — backend contract/prerequisites):** [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md)
+- **Next step (increment 6 — backend tasks CRUD):** [SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md)
 - **Garage runbook:** [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md)
-- **Active handoff (site C):** [SITE_C_SitePreviewAndGarageReported.md](SITE_C_SitePreviewAndGarageReported.md)
+- **Active handoff (site C):** [SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md)
 - Config templates: [infra/garage/](infra/garage/)
 
 ## Commands-first version 2 — Sites A, B, C
