@@ -23,9 +23,10 @@ try:
 except ImportError:
     HAVE_FLASK = False
 
+import db as backend_db
+
 if HAVE_FLASK:
     import app as backend_app
-    import db as backend_db
 
 
 class PageParser(HTMLParser):

@@ -130,6 +130,9 @@ OK
 Gunicorn config check passed
 ```
 
+The suite also passes without Flask installed; Flask-dependent route tests skip cleanly.
+With `app/backend/requirements.txt` installed, all 22 tests run.
+
 The tests cover:
 
 - route contract and POST/redirect/GET behavior
