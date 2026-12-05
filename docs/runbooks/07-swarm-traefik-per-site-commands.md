@@ -2,11 +2,27 @@
 
 Another version of [07-swarm-traefik-commands.md](07-swarm-traefik-commands.md), grouped
 by site and machine. Explanations live in
-[SITE_C_SwarmTraefikContract.md](../../SITE_C_SwarmTraefikContract.md).
+[SITE_C_SwarmTraefikContract.md](../../SITE_C_SwarmTraefikContract.md). For starting and
+shutting down the WHOLE project (Galera + Garage + backend + gateways + client), use the
+master guide [00-absolute-guide.md](00-absolute-guide.md).
 
 Run the shared manager-c parts once, then the worker build for each site, then deploy,
-then the per-site verification/gateway/Windows parts. Stop and paste output if a part
+then the per-site verification/gateway/client parts. Stop and paste output if a part
 fails. If a part already succeeded, skip it on rerun.
+
+> **Live-verified corrections (already applied in the repo):**
+> - **Site B's Swarm nodes are named `manager` and `worker`** (not `manager-b`/`worker-b`).
+>   The site B worker VM is still reached at `172.16.1.12`, but `docker node` commands use
+>   `worker`. Its Garage hostname is `infra` (tag `infra-b`).
+> - **Traefik uses the FILE provider, not the Swarm provider.** Traefik runs on workers,
+>   which cannot list Swarm services ("This node is not a swarm manager"). The router and
+>   backend service live in `infra/backend/traefik-dynamic.yaml`; the stack no longer mounts
+>   the Docker socket or passes `--providers.swarm*`.
+> - **The Traefik config is named `traefik_dynamic_v2`** (Swarm configs are immutable, so the
+>   fixed file was published under a new name). If you change the dynamic file again, bump
+>   to `_v3` and update `stack.yaml` to match.
+> - **The client host is Ubuntu.** Ubuntu client blocks are given per site; Windows
+>   PowerShell blocks are kept as an optional alternative.
 
 Contract:
 
@@ -27,17 +43,17 @@ Hard rules: do **not** re-init/join Swarm, do **not** bootstrap Galera, do **not
 |---|---|
 | appuser DB password | entered privately at hidden prompt; never paste/commit |
 | `<commit>` | short commit hash printed by `git rev-parse --short HEAD` |
-| gateway reachable IP | re-verify from Windows; do not assume historical IPs |
-| manager-c reachable IP | reachable from Windows for copying `ca.crt` |
-| Ubuntu username | printed by `whoami` on that VM |
+| gateway reachable IP | re-verify from the Ubuntu host; gw-c is `192.168.0.203` (or Tailscale `100.90.178.103`) |
+| manager-c reachable IP | host-only `192.168.56.102` for copying `ca.crt` via scp |
+| Ubuntu username | printed by `whoami` on that VM (e.g. `gw-c`) |
 
-Node map:
+Node map (note the Swarm node names — Site B uses `manager`/`worker`):
 
-| Site | manager | worker | gateway | worker Traefik |
-|---|---|---|---|---|
-| A | 172.16.2.11 | 172.16.2.12 | 172.16.2.1 | 172.16.2.12:443 |
-| B | 172.16.1.11 | 172.16.1.12 | 172.16.1.1 | 172.16.1.12:443 |
-| C | 172.16.3.11 | 172.16.3.12 | 172.16.3.1 | 172.16.3.12:443 |
+| Site | manager IP | worker IP | gateway IP | worker Traefik | Swarm manager node | Swarm worker node |
+|---|---|---|---|---|---|---|
+| A | 172.16.2.11 | 172.16.2.12 | 172.16.2.1 | 172.16.2.12:443 | `manager-a` | `worker-a` |
+| B | 172.16.1.11 | 172.16.1.12 | 172.16.1.1 | 172.16.1.12:443 | `manager` | `worker` |
+| C | 172.16.3.11 | 172.16.3.12 | 172.16.3.1 | 172.16.3.12:443 | `manager-c` | `worker-c` |
 
 ---
 
@@ -52,7 +68,7 @@ sudo docker service ls
 sudo docker network ls
 sudo docker secret ls
 sudo docker config ls
-sudo docker node inspect worker-a worker-b worker-c \
+sudo docker node inspect worker-a worker worker-c \
   --format '{{.Description.Hostname}} role={{.Spec.Role}} availability={{.Spec.Availability}} labels={{.Spec.Labels}}'
 sudo docker network ls --filter driver=overlay --format '{{.Name}}' | while read -r net; do
   echo "--- overlay network: $net"
@@ -66,9 +82,9 @@ Expected: 3 managers + 3 workers Ready; no conflicting `todo` stack. Paste befor
 
 ```bash
 sudo docker node update --label-add site=a worker-a
-sudo docker node update --label-add site=b worker-b
+sudo docker node update --label-add site=b worker
 sudo docker node update --label-add site=c worker-c
-sudo docker node inspect worker-a worker-b worker-c --format '{{.Description.Hostname}} labels={{.Spec.Labels}}'
+sudo docker node inspect worker-a worker worker-c --format '{{.Description.Hostname}} labels={{.Spec.Labels}}'
 ```
 
 Expected: `site:a`, `site:b`, `site:c`.
@@ -108,13 +124,16 @@ unset DB_PW
 openssl rand -hex 32 | sudo docker secret create secret_key -
 sudo docker secret create todo_tls_cert ~/todo-pki/todo.crt
 sudo docker secret create todo_tls_key ~/todo-pki/todo.key
-sudo docker config create traefik_dynamic infra/backend/traefik-dynamic.yaml
+sudo docker config create traefik_dynamic_v2 infra/backend/traefik-dynamic.yaml
 
 sudo docker secret ls
 sudo docker config ls
 ```
 
-Expected: four secrets and one config listed. Never paste secret values.
+Expected: four secrets and one config (`traefik_dynamic_v2`) listed. Never paste secret
+values. If `traefik_dynamic_v2` already exists from a previous run, skip its create line
+(Swarm configs are immutable; to change the file, publish `traefik_dynamic_v3` and update
+`stack.yaml`).
 
 ---
 
@@ -138,7 +157,7 @@ sudo docker images | grep -E 'backend|traefik'
 
 Expected: `backend:<commit>` and `traefik:v3.8.0` present. Record `<commit>`.
 
-## Site B — worker-b: build the shared image tag
+## Site B — worker-b (Swarm node `worker`, 172.16.1.12): build the shared image tag
 
 ```bash
 cd ~
@@ -227,7 +246,47 @@ sudo nft list ruleset
 Expected: `ok` from gw-a to worker-a Traefik. Paste `nft list ruleset` before adding NAT.
 Do **not** flush. The next step adds 80/443 DNAT to `172.16.2.12` around existing rules.
 
-## Site A — Windows PowerShell: trust CA, single URL, verify (after gw-a NAT)
+## Site A — gw-a: add 80/443 DNAT to worker-a (own table, no flush)
+
+Confirm the WAN/Tailscale interface names from `ip -4 -br address` above, then:
+
+```bash
+sudo nft -f - <<'EOF'
+add table ip todo_dnat
+flush table ip todo_dnat
+table ip todo_dnat {
+  chain pre {
+    type nat hook prerouting priority dstnat; policy accept;
+    iifname { "enp0s3", "tailscale0" } tcp dport { 80, 443 } counter dnat to 172.16.2.12
+  }
+}
+EOF
+sudo nft list table ip todo_dnat
+```
+
+Expected: the `todo_dnat` table with a DNAT rule to `172.16.2.12`. This is runtime-only;
+for boot persistence see [00-absolute-guide.md](00-absolute-guide.md) Part 8.2. Rollback:
+`sudo nft delete table ip todo_dnat`.
+
+## Site A — Ubuntu host: trust CA, single URL, verify (after gw-a NAT)
+
+Run on the Ubuntu client host. Replace the gateway IP with a reachable gw-a IP.
+
+```bash
+scp gw-c@192.168.56.102:todo-pki/ca.crt ./ca.crt
+sudo cp ca.crt /usr/local/share/ca-certificates/todo-lab-ca.crt
+sudo update-ca-certificates
+
+sudo sed -i '/todo\.cluster\.lan/d' /etc/hosts
+echo "GATEWAY_A_IP todo.cluster.lan" | sudo tee -a /etc/hosts
+
+curl --fail --show-error --max-time 10 https://todo.cluster.lan/healthz
+```
+
+Expected: `ok`, no certificate error. Open `https://todo.cluster.lan/`. For browser trust
+see [00-absolute-guide.md](00-absolute-guide.md) Part 9.
+
+## Site A — Windows PowerShell (optional alternative): trust CA, single URL, verify
 
 Run PowerShell **as Administrator**. If the CA is already imported, skip certutil.
 
@@ -256,7 +315,7 @@ complete the gw-a NAT step first.
 
 ---
 
-## Site B — worker-b: local Traefik HTTPS/redirect check
+## Site B — worker-b (Swarm node `worker`): local Traefik HTTPS/redirect check
 
 ```bash
 hostname
@@ -278,7 +337,47 @@ sudo nft list ruleset
 Expected: `ok`. Paste `nft list ruleset` before adding NAT. Do **not** flush. Next step
 adds 80/443 DNAT to `172.16.1.12` around existing rules.
 
-## Site B — Windows PowerShell: trust CA, single URL, verify (after gw-b NAT)
+## Site B — gw-b: add 80/443 DNAT to worker-b (own table, no flush)
+
+Confirm the WAN/Tailscale interface names from `ip -4 -br address` above, then:
+
+```bash
+sudo nft -f - <<'EOF'
+add table ip todo_dnat
+flush table ip todo_dnat
+table ip todo_dnat {
+  chain pre {
+    type nat hook prerouting priority dstnat; policy accept;
+    iifname { "enp0s3", "tailscale0" } tcp dport { 80, 443 } counter dnat to 172.16.1.12
+  }
+}
+EOF
+sudo nft list table ip todo_dnat
+```
+
+Expected: the `todo_dnat` table with a DNAT rule to `172.16.1.12`. Runtime-only; for boot
+persistence see [00-absolute-guide.md](00-absolute-guide.md) Part 8.2. Rollback:
+`sudo nft delete table ip todo_dnat`.
+
+## Site B — Ubuntu host: trust CA, single URL, verify (after gw-b NAT)
+
+Run on the Ubuntu client host. Replace the gateway IP with a reachable gw-b IP.
+
+```bash
+scp gw-c@192.168.56.102:todo-pki/ca.crt ./ca.crt
+sudo cp ca.crt /usr/local/share/ca-certificates/todo-lab-ca.crt
+sudo update-ca-certificates
+
+sudo sed -i '/todo\.cluster\.lan/d' /etc/hosts
+echo "GATEWAY_B_IP todo.cluster.lan" | sudo tee -a /etc/hosts
+
+curl --fail --show-error --max-time 10 https://todo.cluster.lan/healthz
+```
+
+Expected: `ok`, no certificate error. This points the single URL at gw-b; change the hosts
+entry to test another gateway.
+
+## Site B — Windows PowerShell (optional alternative): trust CA, single URL, verify
 
 Run PowerShell **as Administrator**. If the CA is already imported, skip certutil.
 
@@ -329,7 +428,49 @@ sudo nft list ruleset
 Expected: `ok`. Paste `nft list ruleset` before adding NAT. Do **not** flush. Next step
 adds 80/443 DNAT to `172.16.3.12` around existing rules.
 
-## Site C — Windows PowerShell: trust CA, single URL, verify (after gw-c NAT)
+## Site C — gw-c: add 80/443 DNAT to worker-c (own table, no flush)
+
+gw-c WAN is `enp0s3` (192.168.0.203) and `tailscale0` (100.90.178.103). Confirm with
+`ip -4 -br address`, then:
+
+```bash
+sudo nft -f - <<'EOF'
+add table ip todo_dnat
+flush table ip todo_dnat
+table ip todo_dnat {
+  chain pre {
+    type nat hook prerouting priority dstnat; policy accept;
+    iifname { "enp0s3", "tailscale0" } tcp dport { 80, 443 } counter dnat to 172.16.3.12
+  }
+}
+EOF
+sudo nft list table ip todo_dnat
+```
+
+Expected: the `todo_dnat` table with a DNAT rule to `172.16.3.12`. Runtime-only; for boot
+persistence see [00-absolute-guide.md](00-absolute-guide.md) Part 8.2. Rollback:
+`sudo nft delete table ip todo_dnat`.
+
+## Site C — Ubuntu host: trust CA, single URL, verify (after gw-c NAT)
+
+Run on the Ubuntu client host (`kassis@KASSIS`). gw-c is reachable at `192.168.0.203`.
+
+```bash
+scp gw-c@192.168.56.102:todo-pki/ca.crt ./ca.crt
+sudo cp ca.crt /usr/local/share/ca-certificates/todo-lab-ca.crt
+sudo update-ca-certificates
+
+sudo sed -i '/todo\.cluster\.lan/d' /etc/hosts
+echo "192.168.0.203 todo.cluster.lan" | sudo tee -a /etc/hosts
+
+curl --fail --show-error --max-time 10 https://todo.cluster.lan/healthz
+```
+
+Expected: `ok`, no certificate error. Open `https://todo.cluster.lan/`. If the page shows
+Error 503, fix the DB credential mismatch with [00-absolute-guide.md](00-absolute-guide.md)
+Part 7. For browser trust see Part 9.
+
+## Site C — Windows PowerShell (optional alternative): trust CA, single URL, verify
 
 Run PowerShell **as Administrator**. If the CA is already imported, skip certutil.
 

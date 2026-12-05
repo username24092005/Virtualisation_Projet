@@ -4,6 +4,7 @@
 Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failure testing.
 
 - **Full project context (start here):** [Context_General.md](Context_General.md)
+- **⭐ Absolute start / run / shut-down guide (all sites, all components):** [docs/runbooks/00-absolute-guide.md](docs/runbooks/00-absolute-guide.md)
 - **Roadmap & current state:** [docs/ROADMAP.md](docs/ROADMAP.md)
 - **Next step (increment 6 — deploy shared Swarm/Traefik app):** [SITE_C_SwarmTraefikContract.md](SITE_C_SwarmTraefikContract.md)
 - **Garage runbook:** [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md)
