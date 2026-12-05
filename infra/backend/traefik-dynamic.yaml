@@ -1,6 +1,14 @@
-# Traefik dynamic configuration (mounted as a Swarm config at /etc/traefik/dynamic.yaml).
-# TLS certificate and key are Swarm secrets mounted at /run/secrets/*.
-# The certificate is signed by the lab mini-CA for CN/SAN todo.cluster.lan.
+# Traefik dynamic configuration.
+# Mounted as Swarm config `traefik_dynamic_v2` at /etc/traefik/dynamic.yaml.
+#
+# IMPORTANT: Traefik runs on WORKER nodes. Workers cannot use the Traefik Swarm
+# provider ("This node is not a swarm manager"), so the router and backend service
+# are defined here in the FILE provider instead of via Docker service labels.
+# The backend URL uses the Swarm DNS name `todo_app` on the shared overlay network,
+# which resolves to the service VIP and load-balances across the app replicas.
+#
+# TLS certificate/key are Swarm secrets mounted at /run/secrets/*, signed by the
+# lab mini-CA for CN/SAN todo.cluster.lan.
 
 tls:
   certificates:
@@ -11,3 +19,17 @@ tls:
       defaultCertificate:
         certFile: /run/secrets/todo_tls_cert
         keyFile: /run/secrets/todo_tls_key
+
+http:
+  routers:
+    todo:
+      rule: "Host(`todo.cluster.lan`)"
+      entryPoints:
+        - websecure
+      tls: {}
+      service: todo
+  services:
+    todo:
+      loadBalancer:
+        servers:
+          - url: "http://todo_app:8000"

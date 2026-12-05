@@ -2,11 +2,13 @@
 
 > Single entry point for any agent joining this project. Read this first, then the roadmap
 > ([docs/ROADMAP.md](docs/ROADMAP.md)) and the active site handoff (`SITE_<X>_*.md`).
-> Last updated: 2026-12-04, from Site C's session. User reports HTML previews functional
-> on A/B/C, Garage functional on all sites, and the temporary DB-only backend successful
-> on A/B/C. Shared Swarm/Traefik contract is locked; HA code + stack + mini-CA runbook
-> added. Next task: `swarm-traefik-deploy-and-verify`.
-> Current Site C handoff: [SITE_C_SwarmTraefikContract.md](SITE_C_SwarmTraefikContract.md).
+> **To start / run / shut down the whole project, use the master guide
+> [docs/runbooks/00-absolute-guide.md](docs/runbooks/00-absolute-guide.md).**
+> Last updated: 2026-12-05, from Site C's session. The shared Swarm/Traefik stack is
+> deployed live (`todo_app` 3/3, `todo_traefik` 3/3); the Traefik FILE-provider fix is
+> applied and committed; HTTPS + `/healthz` work from the Ubuntu host via gw-c NAT.
+> Remaining gap: DB credential mismatch (HTTP 503), fixed via the absolute guide Part 7.
+> Current Site C handoff: [SITE_C_AbsoluteStartStopGuide.md](SITE_C_AbsoluteStartStopGuide.md).
 
 ## 1. The project in one paragraph
 
@@ -145,9 +147,11 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
    hostname `todo.cluster.lan` (single URL), mini CA + signed cert, per-worker
    `backend:<commit>` image, `DB_HOSTS` multi-manager failover, one replica per site via
    `node.labels.site`, Swarm secrets, gateway NAT 443→Traefik. Backend failover +
-   secret-file code, `infra/backend/stack.yaml`, and runbook 07 are added. Next task:
-   `swarm-traefik-deploy-and-verify` (start with read-only manager-c Swarm preflight).
-   Uploads remain deferred until the shared DB-only app is verified. Optional Ollama on worker-c.
+   secret-file code, `infra/backend/stack.yaml`, and runbook 07 are added. **Deployed live
+   2026-12-05** (`todo_app` 3/3, `todo_traefik` 3/3); Traefik FILE-provider fix committed
+   (config `traefik_dynamic_v2`, no Docker socket / Swarm provider on workers). Operate via
+   [docs/runbooks/00-absolute-guide.md](docs/runbooks/00-absolute-guide.md); fix the DB
+   credential mismatch (HTTP 503) with its Part 7. Uploads remain deferred. Optional Ollama on worker-c.
 7. **Observability**: Prometheus + Grafana, alerting (MTTD ≤ 60 s), KPI dashboards; Grafana
    admin password changed (S5).
 8. **Backups**: scheduled Galera dumps (RPO 5/15/30 min per group), restore drill for
@@ -211,13 +215,15 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 | Swarm 3 managers + 3 workers, overlay | ✅ done |
 | Galera 3 nodes + real DB `app` | ✅ done; `appuser` grants verified; backend TCP use user-reported successful |
 | Garage | ✅ user-reported functional on A/B/C; acceptance evidence checklist pending |
-| Traefik + app | HTML previews and temporary DB-only backend reported successful on A/B/C; shared Swarm/Traefik pending |
+| Traefik + app | 🟡 shared stack deployed live (`todo_app` 3/3, `todo_traefik` 3/3); FILE-provider fix committed; HTTPS + `/healthz` ok via gw-c NAT; DB credential mismatch (HTTP 503) pending — absolute guide Part 7 |
 | Monitoring / backups / hardening / HA tests / real-WAN switch | ⬜ not started |
 
-**Application next action:** start `swarm-traefik-deploy-and-verify` (see
+**Application next action:** the shared stack is deployed live. To operate the whole
+project (start, run, shut down, recover) use
+[docs/runbooks/00-absolute-guide.md](docs/runbooks/00-absolute-guide.md). The immediate
+fix is the DB credential mismatch (HTTP 503): reconcile the Galera `appuser` password with
+the `db_password` Swarm secret via the absolute guide Part 7 (no redeploy needed). Then
+make gw NAT persistent (Part 8.2) and capture HA evidence. Deployment detail remains in
 [SITE_C_SwarmTraefikContract.md](SITE_C_SwarmTraefikContract.md) and
-[docs/runbooks/07-swarm-traefik-commands.md](docs/runbooks/07-swarm-traefik-commands.md)).
-The contract is locked; run the read-only manager-c Swarm preflight, then label workers,
-generate the mini CA, create Swarm secrets, build `backend:<commit>` on every worker, and
-deploy the stack. Keep no CSS/JS unless the team explicitly changes the requirement.
-Defer uploads. Three temporary worker backends are not one HA application.
+[docs/runbooks/07-swarm-traefik-commands.md](docs/runbooks/07-swarm-traefik-commands.md).
+Keep no CSS/JS unless the team explicitly changes the requirement. Defer uploads.

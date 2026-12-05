@@ -408,6 +408,7 @@ class BackendConfigTests(unittest.TestCase):
 
         runbooks = ROOT / "docs" / "runbooks"
         for name in (
+            "00-absolute-guide.md",
             "07-swarm-traefik-commands.md",
             "07-swarm-traefik-per-site-commands.md",
         ):
@@ -427,6 +428,60 @@ class BackendConfigTests(unittest.TestCase):
                     )
                 finally:
                     os.unlink(path)
+
+
+class SwarmStackConfigTests(unittest.TestCase):
+    """The committed stack/dynamic files must match the live-verified FILE-provider fix."""
+
+    def setUp(self):
+        import yaml
+
+        self.stack = yaml.safe_load((ROOT / "infra" / "backend" / "stack.yaml").read_text())
+        self.dynamic = yaml.safe_load(
+            (ROOT / "infra" / "backend" / "traefik-dynamic.yaml").read_text()
+        )
+
+    def test_traefik_uses_file_provider_not_swarm(self):
+        command = self.stack["services"]["traefik"]["command"]
+        self.assertIn("--providers.file.filename=/etc/traefik/dynamic.yaml", command)
+        self.assertFalse(
+            any("providers.swarm" in arg for arg in command),
+            "Traefik on workers must not use the Swarm provider",
+        )
+
+    def test_traefik_does_not_mount_docker_socket(self):
+        volumes = self.stack["services"]["traefik"].get("volumes", [])
+        self.assertFalse(
+            any("/var/run/docker.sock" in str(v) for v in volumes),
+            "Traefik must not mount the Docker socket",
+        )
+
+    def test_config_is_traefik_dynamic_v2(self):
+        self.assertIn("traefik_dynamic_v2", self.stack["configs"])
+        sources = [c["source"] for c in self.stack["services"]["traefik"]["configs"]]
+        self.assertIn("traefik_dynamic_v2", sources)
+        text = (ROOT / "infra" / "backend" / "stack.yaml").read_text()
+        import re
+
+        # No standalone old config name (must always be the _v2 suffix).
+        self.assertIsNone(re.search(r"traefik_dynamic(?!_v2)", text))
+
+    def test_dynamic_file_defines_todo_router_and_service(self):
+        router = self.dynamic["http"]["routers"]["todo"]
+        self.assertEqual(router["rule"], "Host(`todo.cluster.lan`)")
+        self.assertIn("websecure", router["entryPoints"])
+        self.assertEqual(router["service"], "todo")
+        servers = self.dynamic["http"]["services"]["todo"]["loadBalancer"]["servers"]
+        self.assertEqual(servers[0]["url"], "http://todo_app:8000")
+        self.assertTrue(self.dynamic["tls"]["certificates"])
+
+    def test_app_placement_and_failover_contract(self):
+        app = self.stack["services"]["app"]
+        self.assertEqual(app["image"], "backend:DEPLOY_TAG")
+        self.assertEqual(app["deploy"]["replicas"], 3)
+        self.assertEqual(app["deploy"]["placement"]["max_replicas_per_node"], 1)
+        self.assertEqual(app["environment"]["DB_HOSTS"], "172.16.2.11,172.16.1.11,172.16.3.11")
+        self.assertEqual(app["environment"]["DB_PASSWORD_FILE"], "/run/secrets/db_password")
 
 
 if __name__ == "__main__":

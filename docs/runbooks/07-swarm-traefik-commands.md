@@ -2,10 +2,19 @@
 
 Per-site grouped version:
 [07-swarm-traefik-per-site-commands.md](07-swarm-traefik-per-site-commands.md).
+To start/shut down the WHOLE project (Galera + Garage + backend + gateways + client), use
+the master guide [00-absolute-guide.md](00-absolute-guide.md).
 
 Companion to [SITE_C_SwarmTraefikContract.md](../../SITE_C_SwarmTraefikContract.md).
 This deploys the **one shared HA app** behind Traefik with HTTPS, replacing the three
 temporary worker backends. Run parts in order; stop and paste output if a part fails.
+
+> **Live-verified corrections (already applied in the repo):** Site B's Swarm nodes are
+> named `manager` and `worker` (not `manager-b`/`worker-b`); Traefik uses the FILE provider
+> (router/service in `traefik-dynamic.yaml`, no Docker socket, no `--providers.swarm*`)
+> because workers cannot list Swarm services; the Traefik config is named
+> `traefik_dynamic_v2` (configs are immutable — bump to `_v3` to change it again); the
+> client host is Ubuntu (Linux client commands are primary, Windows optional).
 
 Agreed contract:
 
@@ -31,6 +40,7 @@ Hard rules: do **not** re-init/join Swarm, do **not** bootstrap Galera, do **not
 
 Node map: A manager 172.16.2.11 / worker 172.16.2.12 / gw 172.16.2.1 ·
 B 172.16.1.11 / 172.16.1.12 / 172.16.1.1 · C 172.16.3.11 / 172.16.3.12 / 172.16.3.1.
+Swarm node names: A `manager-a`/`worker-a` · B `manager`/`worker` · C `manager-c`/`worker-c`.
 
 ---
 
@@ -43,7 +53,7 @@ sudo docker service ls
 sudo docker network ls
 sudo docker secret ls
 sudo docker config ls
-sudo docker node inspect worker-a worker-b worker-c \
+sudo docker node inspect worker-a worker worker-c \
   --format '{{.Description.Hostname}} role={{.Spec.Role}} availability={{.Spec.Availability}} labels={{.Spec.Labels}}'
 sudo docker network ls --filter driver=overlay --format '{{.Name}}' | while read -r net; do
   echo "--- overlay network: $net"
@@ -58,9 +68,9 @@ already have `site` labels. Paste this before continuing.
 
 ```bash
 sudo docker node update --label-add site=a worker-a
-sudo docker node update --label-add site=b worker-b
+sudo docker node update --label-add site=b worker
 sudo docker node update --label-add site=c worker-c
-sudo docker node inspect worker-a worker-b worker-c --format '{{.Description.Hostname}} labels={{.Spec.Labels}}'
+sudo docker node inspect worker-a worker worker-c --format '{{.Description.Hostname}} labels={{.Spec.Labels}}'
 ```
 
 Expected: each worker shows `site:a` / `site:b` / `site:c`.
@@ -106,14 +116,16 @@ openssl rand -hex 32 | sudo docker secret create secret_key -
 sudo docker secret create todo_tls_cert ~/todo-pki/todo.crt
 sudo docker secret create todo_tls_key ~/todo-pki/todo.key
 
-sudo docker config create traefik_dynamic infra/backend/traefik-dynamic.yaml
+sudo docker config create traefik_dynamic_v2 infra/backend/traefik-dynamic.yaml
 
 sudo docker secret ls
 sudo docker config ls
 ```
 
 Expected: secrets `db_password`, `secret_key`, `todo_tls_cert`, `todo_tls_key` and config
-`traefik_dynamic` listed. Never paste the secret values.
+`traefik_dynamic_v2` listed. Never paste the secret values. If `traefik_dynamic_v2` already
+exists, skip its create line (configs are immutable; publish `traefik_dynamic_v3` and update
+`stack.yaml` to change the file again).
 
 ## Part 4 — worker-a AND worker-b AND worker-c: build the same image tag
 
@@ -144,7 +156,7 @@ Expected: `backend:<commit>` and `traefik:v3.8.0` present on every worker. Confi
 cd ~/Virtualisation_Projet
 TAG=$(git rev-parse --short HEAD)
 echo "deploying backend:$TAG"
-sed -i "s|image: backend:DEPLOY_TAG|image: backend:$TAG|" infra/backend/stack.yaml
+sed -i -E "s|image: backend:[^[:space:]]+|image: backend:$TAG|" infra/backend/stack.yaml
 
 sudo docker stack deploy -c infra/backend/stack.yaml --resolve-image never todo
 
@@ -205,17 +217,35 @@ First inspect the existing ruleset (read-only). Do NOT flush.
 sudo nft list ruleset
 ```
 
-Paste the output. The exact DNAT/forward rules depend on your existing table/chain
-names; they will be added in the next step without flushing or breaking SSH. The goal:
+Paste the output. Then add the DNAT in its OWN table (never `flush ruleset`, so Tailscale
+and masquerade rules stay intact). Confirm interface names with `ip -4 -br address`
+(gw-c WAN `enp0s3`, Tailscale `tailscale0`):
+
+```bash
+sudo nft -f - <<'EOF'
+add table ip todo_dnat
+flush table ip todo_dnat
+table ip todo_dnat {
+  chain pre {
+    type nat hook prerouting priority dstnat; policy accept;
+    iifname { "enp0s3", "tailscale0" } tcp dport { 80, 443 } counter dnat to 172.16.3.12
+  }
+}
+EOF
+sudo nft list table ip todo_dnat
+```
+
+The goal:
 
 ```text
 WAN tcp dport 443 -> DNAT 172.16.3.12:443   (worker-c Traefik)
 WAN tcp dport 80  -> DNAT 172.16.3.12:80    (for the HTTP->HTTPS redirect)
-allow forwarded traffic to the worker on 80/443
 ```
 
-Repeat the equivalent on gw-a (-> 172.16.2.12) and gw-b (-> 172.16.1.12) if you want
-each site to serve the same URL through its own gateway.
+Repeat on gw-a (change `dnat to 172.16.2.12`) and gw-b (`dnat to 172.16.1.12`) so each site
+serves the same URL through its own gateway. These rules are runtime-only; for boot
+persistence see [00-absolute-guide.md](00-absolute-guide.md) Part 8.2. Rollback any gateway:
+`sudo nft delete table ip todo_dnat`.
 
 ## Part 9 — manager-c: rolling update + rollback (scenario 6)
 
