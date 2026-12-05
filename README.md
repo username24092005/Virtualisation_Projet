@@ -9,6 +9,7 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 - **Garage runbook:** [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md)
 - **Active handoff (site C):** [SITE_C_SwarmTraefikContract.md](SITE_C_SwarmTraefikContract.md)
 - **Swarm/Traefik commands-only:** [docs/runbooks/07-swarm-traefik-commands.md](docs/runbooks/07-swarm-traefik-commands.md)
+- **Swarm/Traefik per-site commands-only:** [docs/runbooks/07-swarm-traefik-per-site-commands.md](docs/runbooks/07-swarm-traefik-per-site-commands.md)
 - **Swarm stack:** [infra/backend/stack.yaml](infra/backend/stack.yaml)
 - **Backend source:** [app/backend/](app/backend/) — Flask/Gunicorn/PyMySQL, HTML-only, DB-only tasks CRUD
 - **Backend commands-only (all sites):** [docs/runbooks/06-backend-commands.md](docs/runbooks/06-backend-commands.md)

@@ -1,5 +1,8 @@
 # Increment 6 — Shared Swarm + Traefik: commands-only edition
 
+Per-site grouped version:
+[07-swarm-traefik-per-site-commands.md](07-swarm-traefik-per-site-commands.md).
+
 Companion to [SITE_C_SwarmTraefikContract.md](../../SITE_C_SwarmTraefikContract.md).
 This deploys the **one shared HA app** behind Traefik with HTTPS, replacing the three
 temporary worker backends. Run parts in order; stop and paste output if a part fails.
