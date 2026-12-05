@@ -113,21 +113,17 @@ Uploads: deferred to a separate addition after DB-backed tasks work.
    - `category_id` = optional/default category only if schema allows it
    - `is_pinned` remains existing behavior, not completion state
 
-3. **Completion state is missing from the provided schema.**  
+3. **Completion state: verified live as `app.notes.done`.**
    The agreed route `POST /tasks/<id>/done` requires a persisted complete/incomplete
-   state. The provided `notes` columns do not include `done`, `is_done`, `completed`,
-   or `completed_at`.
+   state. The user added and verified the column on manager-c. The live column name is
+   **`done`**, not the earlier proposed `is_done`:
 
-   Proposed minimal additive migration:
-
-   ```sql
-   ALTER TABLE app.notes
-     ADD COLUMN is_done TINYINT(1) NOT NULL DEFAULT 0 AFTER is_pinned;
+   ```text
+   done tinyint(1) NOT NULL DEFAULT 0
    ```
 
-   This must be confirmed and executed once on a Galera node before live backend
-   integration. It replicates through Galera. Do not run it on multiple nodes as
-   separate independent changes.
+   Recorded migration: `infra/backend/migrations/001_add_notes_done.sql`. It is already
+   applied; do not re-run DDL casually on multiple Galera nodes.
 
 4. **User selection is not authentication.**  
    The backend may set a signed session cookie containing the selected username/user ID.
@@ -203,9 +199,11 @@ wsrep_local_state_comment = Synced
 wsrep_ready = ON
 ```
 
-### P3. Verify or create the limited app account for `app`
+### P3. Limited app account for `app` — grants verified, TCP check pending
 
-The earlier runbook used `notes_app`. The real backend needs access to `app`.
+User output on 2026-12-04 verified `GRANT SELECT, INSERT, UPDATE, DELETE ON app.* TO
+'appuser'@'172.16.%'`. The earlier runbook used `notes_app`; the real backend needs `app`.
+Do not store the password hash shown by `SHOW GRANTS` in Git.
 
 Check existing grants:
 
@@ -230,23 +228,20 @@ sudo docker exec galera mariadb -uappuser -p'CHANGE_ME_APP' -h 172.16.3.11 --pro
 Expected: the count works and the account does not gain access to unrelated databases.
 Replace placeholder passwords privately before audit; do not commit them.
 
-### P4. Confirm and apply the completion-column migration
+### P4. Completion-column migration — applied as `done`
 
-Only after team confirmation, run once on one manager:
+The user applied the completion column and verified it with `DESCRIBE app.notes`.
+The live column is `done tinyint(1) NOT NULL DEFAULT 0`. The recorded migration is
+`infra/backend/migrations/001_add_notes_done.sql`.
 
-```bash
-sudo docker exec galera mariadb -uroot -p'CHANGE_ME_ROOT' \
-  -e "ALTER TABLE app.notes ADD COLUMN is_done TINYINT(1) NOT NULL DEFAULT 0 AFTER is_pinned;"
-```
-
-Verify:
+Verification command if needed:
 
 ```bash
 sudo docker exec galera mariadb -uroot -p'CHANGE_ME_ROOT' \
-  -e "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='app' AND TABLE_NAME='notes' AND COLUMN_NAME='is_done';"
+  -e "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='app' AND TABLE_NAME='notes' AND COLUMN_NAME='done';"
 ```
 
-Expected: `is_done`, `tinyint(1)`, `NO`, default `0`.
+Expected: `done`, `tinyint(1)`, `NO`, default `0`.
 
 ### P5. Garage evidence remains required before uploads, not before DB-only tasks
 
@@ -283,7 +278,7 @@ git push origin arena/fa190166-virtualisation-projet
 | `docs/ROADMAP.md` | Updated next task: backend tasks CRUD against Galera |
 | `Context_General.md` | Updated application DB name and backend contract state |
 | `README.md` | Updated entry point |
-| `infra/backend/migrations/001_add_notes_is_done.sql` | Proposed completion-column migration; not executed by the agent |
+| `infra/backend/migrations/001_add_notes_done.sql` | Recorded completion-column migration; applied by user as `done` |
 | `app/frontend/index.html` | Existing static preview; not the backend |
 | `infra/frontend/deploy-preview.sh` | Static preview installer; not backend deployment |
 
@@ -302,7 +297,7 @@ app/backend/
 tests/
   test_backend_contract.py
 infra/backend/
-  migrations/001_add_notes_is_done.sql  # created, proposed
+  migrations/001_add_notes_done.sql  # recorded, applied by user
   stack.yaml later, with secrets and Traefik labels
 ```
 
@@ -330,7 +325,7 @@ Scope:
 
 Acceptance criteria for the next task:
 
-- [ ] `app.notes.is_done` exists or an equivalent completion field is explicitly agreed.
+- [x] `app.notes.done` exists and is verified (live column name, not `is_done`).
 - [ ] `appuser` can connect over TCP and access only the intended application database.
 - [ ] `alice` and `bob` exist and are selected by username, not hardcoded ID.
 - [ ] Backend lists/creates/toggles/deletes only the selected user's tasks.

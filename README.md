@@ -5,9 +5,10 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 
 - **Full project context (start here):** [Context_General.md](Context_General.md)
 - **Roadmap & current state:** [docs/ROADMAP.md](docs/ROADMAP.md)
-- **Next step (increment 6 — backend tasks CRUD):** [SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md)
+- **Next step (increment 6 — live backend prerequisite/worker test):** [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md)
 - **Garage runbook:** [docs/runbooks/05-garage.md](docs/runbooks/05-garage.md)
-- **Active handoff (site C):** [SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md)
+- **Active handoff (site C):** [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md)
+- **Backend source:** [app/backend/](app/backend/) — Flask/Gunicorn/PyMySQL, HTML-only, DB-only tasks CRUD
 - Config templates: [infra/garage/](infra/garage/)
 
 ## Commands-first version 2 — Sites A, B, C
@@ -27,8 +28,10 @@ Docker Swarm + MariaDB Galera + Garage (S3) + BIND9 DNS + Traefik, with HA failu
 - Plain HTML only: no CSS/JavaScript, backend, or persistence. User verified HTTP 200
   on worker-a (`172.16.2.12:8080`) and Windows browser access through an SSH tunnel
   at `http://127.0.0.1:18080/`; this is not the HA stack.
-- Next application task: agree the backend contract and verify DB/storage prerequisites.
-  Site A updates are on branch `arena/91696b4e-virtualisation-projet` until integrated.
-- Local checks: `python3 -m unittest discover -s tests -v` (Python standard library only).
+- Next application task: live prerequisite check and temporary worker backend test;
+  see [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md). Site A preview updates
+  are already integrated into main.
+- Local checks: `python3 -m unittest discover -s tests -v`. Frontend/preview tests are
+  standard-library only; backend route tests require Flask (`pip install -r app/backend/requirements.txt`).
 
 Secrets never go into this repo (security audit S3) — see `.gitignore`.

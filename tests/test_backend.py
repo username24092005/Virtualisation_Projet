@@ -1,0 +1,316 @@
+"""Offline tests for the DB-backed HTML-only To-Do backend.
+
+These tests do not contact Galera. They use an in-memory fake database for route
+behavior and a fake PyMySQL module to prove SQL is parameterized and ownership-scoped.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import types
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND = ROOT / "app" / "backend"
+sys.path.insert(0, str(BACKEND))
+
+try:
+    import flask  # noqa: F401
+    HAVE_FLASK = True
+except ImportError:
+    HAVE_FLASK = False
+
+if HAVE_FLASK:
+    import app as backend_app
+    import db as backend_db
+
+
+class PageParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tags = []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
+
+
+class FakeDatabase:
+    """In-memory stand-in for app.users/app.notes with Galera-like ID steps."""
+
+    def __init__(self):
+        self.users = {
+            7: {"id": 7, "username": "alice"},
+            11: {"id": 11, "username": "bob"},
+        }
+        self.tasks = {}
+        self.next_task_id = 101
+
+    def list_selectable_users(self):
+        return [
+            user
+            for user in sorted(self.users.values(), key=lambda u: u["username"])
+            if user["username"] in backend_db.ALLOWED_USERNAMES
+        ]
+
+    def get_user(self, username):
+        for user in self.users.values():
+            if user["username"] == username:
+                return dict(user)
+        return None
+
+    def list_tasks(self, user_id):
+        rows = [dict(task) for task in self.tasks.values() if task["user_id"] == user_id]
+        return sorted(rows, key=lambda t: (t["created_at"], t["id"]), reverse=True)
+
+    def create_task(self, user_id, title, content):
+        task_id = self.next_task_id
+        self.next_task_id += 3  # Galera auto-increment offsets differ by node.
+        self.tasks[task_id] = {
+            "id": task_id,
+            "user_id": user_id,
+            "title": title,
+            "content": content,
+            "done": 0,
+            "created_at": f"2026-12-04 00:00:{task_id % 60:02d}",
+            "updated_at": f"2026-12-04 00:00:{task_id % 60:02d}",
+        }
+        return 1
+
+    def toggle_task(self, task_id, user_id):
+        task = self.tasks.get(task_id)
+        if task is None or task["user_id"] != user_id:
+            return 0
+        task["done"] = 1 - task["done"]
+        return 1
+
+    def delete_task(self, task_id, user_id):
+        task = self.tasks.get(task_id)
+        if task is None or task["user_id"] != user_id:
+            return 0
+        del self.tasks[task_id]
+        return 1
+
+
+class FakeCursor:
+    def __init__(self, log):
+        self.log = log
+        self.rowcount = 1
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def execute(self, sql, params):
+        self.log.append((sql, params))
+
+    def fetchall(self):
+        return []
+
+
+class FakeConnection:
+    def __init__(self, log):
+        self.log = log
+        self.closed = False
+
+    def cursor(self):
+        return FakeCursor(self.log)
+
+    def close(self):
+        self.closed = True
+
+
+def fake_pymysql_modules(log):
+    pymysql = types.ModuleType("pymysql")
+    err = types.ModuleType("pymysql.err")
+    cursors = types.ModuleType("pymysql.cursors")
+
+    class MySQLError(Exception):
+        pass
+
+    err.MySQLError = MySQLError
+    cursors.DictCursor = object
+    pymysql.err = err
+    pymysql.cursors = cursors
+    pymysql.connect = lambda **kwargs: FakeConnection(log)
+    return {
+        "pymysql": pymysql,
+        "pymysql.err": err,
+        "pymysql.cursors": cursors,
+    }
+
+
+@unittest.skipUnless(HAVE_FLASK, "Flask is not installed")
+class BackendRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.db = FakeDatabase()
+        self.app = backend_app.create_app(database=self.db, secret_key="test-only-secret")
+        self.client = self.app.test_client()
+
+    def select(self, username):
+        return self.client.post("/select-user", data={"username": username})
+
+    def assert_html_only(self, response):
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/html", response.headers["Content-Type"])
+        parser = PageParser()
+        parser.feed(response.get_data(as_text=True))
+        for tag, attrs in parser.tags:
+            self.assertNotIn(tag, {"style", "script", "link"})
+            self.assertNotIn("style", attrs)
+            self.assertFalse(any(key.startswith("on") for key in attrs))
+
+    def test_healthz(self):
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_data(as_text=True), "ok\n")
+
+    def test_index_requires_user_selection(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/select-user", response.headers["Location"])
+
+    def test_select_user_page_is_html_only_and_lists_precreated_users(self):
+        response = self.client.get("/select-user")
+        self.assert_html_only(response)
+        body = response.get_data(as_text=True)
+        self.assertIn("alice", body)
+        self.assertIn("bob", body)
+        self.assertIn("not authentication", body)
+
+    def test_select_alice_then_list_only_alice_tasks(self):
+        self.db.create_task(7, "Alice task", "")
+        self.db.create_task(11, "Bob task", "")
+        response = self.select("alice")
+        self.assertEqual(response.status_code, 302)
+        response = self.client.get("/")
+        self.assert_html_only(response)
+        body = response.get_data(as_text=True)
+        self.assertIn("Alice task", body)
+        self.assertNotIn("Bob task", body)
+
+    def test_create_task_uses_selected_user_and_optional_content(self):
+        self.select("alice")
+        response = self.client.post("/tasks", data={"title": "Buy milk"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/")
+        tasks = self.db.list_tasks(7)
+        self.assertEqual(len(tasks), 1)
+        self.assertEqual(tasks[0]["title"], "Buy milk")
+        self.assertEqual(tasks[0]["content"], "")
+        self.assertEqual(tasks[0]["user_id"], 7)
+
+    def test_create_task_requires_title(self):
+        self.select("alice")
+        response = self.client.post("/tasks", data={"title": "   "})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.db.list_tasks(7), [])
+
+    def test_toggle_and_delete_are_post_only_and_redirect(self):
+        self.select("alice")
+        self.client.post("/tasks", data={"title": "Task"})
+        task_id = self.db.list_tasks(7)[0]["id"]
+
+        self.assertEqual(self.client.get(f"/tasks/{task_id}/done").status_code, 405)
+        response = self.client.post(f"/tasks/{task_id}/done")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.db.tasks[task_id]["done"], 1)
+        response = self.client.post(f"/tasks/{task_id}/done")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.db.tasks[task_id]["done"], 0)
+
+        response = self.client.post(f"/tasks/{task_id}/delete")
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn(task_id, self.db.tasks)
+
+    def test_other_user_cannot_toggle_or_delete_task(self):
+        self.select("alice")
+        self.client.post("/tasks", data={"title": "Alice private task"})
+        alice_task_id = self.db.list_tasks(7)[0]["id"]
+
+        self.select("bob")
+        self.assertEqual(self.client.post(f"/tasks/{alice_task_id}/done").status_code, 404)
+        self.assertEqual(self.client.post(f"/tasks/{alice_task_id}/delete").status_code, 404)
+        self.assertIn(alice_task_id, self.db.tasks)
+        self.assertEqual(self.db.tasks[alice_task_id]["done"], 0)
+
+    def test_unknown_user_selection_rejected(self):
+        response = self.select("mallory")
+        self.assertEqual(response.status_code, 400)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 302)
+
+    def test_error_pages_are_html_only(self):
+        self.select("alice")
+        response = self.client.post("/tasks/999999/delete")
+        self.assertEqual(response.status_code, 404)
+        parser = PageParser()
+        parser.feed(response.get_data(as_text=True))
+        for tag, attrs in parser.tags:
+            self.assertNotIn(tag, {"style", "script", "link"})
+            self.assertNotIn("style", attrs)
+            self.assertFalse(any(key.startswith("on") for key in attrs))
+
+
+class BackendSqlTests(unittest.TestCase):
+    def test_sql_is_parameterized_and_ownership_scoped(self):
+        log = []
+        modules = fake_pymysql_modules(log)
+        with mock.patch.dict(sys.modules, modules):
+            db = backend_db.Database("172.16.3.11", 3306, "appuser", "secret", "app")
+            db.create_task(7, "Title", "Details")
+            db.toggle_task(101, 7)
+            db.delete_task(101, 7)
+            db.list_tasks(7)
+
+        self.assertEqual(
+            log[0],
+            ("INSERT INTO notes (user_id, title, content) VALUES (%s, %s, %s)", (7, "Title", "Details")),
+        )
+        self.assertEqual(
+            log[1],
+            ("UPDATE notes SET done = 1 - done WHERE id = %s AND user_id = %s", (101, 7)),
+        )
+        self.assertEqual(
+            log[2],
+            ("DELETE FROM notes WHERE id = %s AND user_id = %s", (101, 7)),
+        )
+        self.assertIn("WHERE user_id = %s", log[3][0])
+        self.assertEqual(log[3][1], (7,))
+        for sql, params in log:
+            self.assertIsInstance(params, tuple)
+            self.assertNotIn("Title", sql)
+            self.assertNotIn("101", sql)
+
+
+class BackendConfigTests(unittest.TestCase):
+    def test_database_password_required_from_env(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(RuntimeError):
+                backend_db.Database.from_env()
+
+    @unittest.skipUnless(HAVE_FLASK, "Flask is not installed")
+    def test_secret_key_required(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(RuntimeError):
+                backend_app.create_app(database=FakeDatabase())
+
+    def test_migration_uses_live_done_column(self):
+        sql = (ROOT / "infra" / "backend" / "migrations" / "001_add_notes_done.sql").read_text()
+        self.assertIn("ADD COLUMN IF NOT EXISTS done", sql)
+        self.assertNotIn("ADD COLUMN IF NOT EXISTS is_done", sql)
+        self.assertIn("COLUMN_NAME='done'", sql)
+
+    def test_dockerfile_runs_non_root_gunicorn(self):
+        dockerfile = (BACKEND / "Dockerfile").read_text()
+        self.assertIn("USER 10001:10001", dockerfile)
+        self.assertIn("gunicorn", dockerfile)
+        self.assertIn("app:create_app()", dockerfile)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,4 +1,6 @@
 # Secrets and runtime state — never commit (security audit S3)
+__pycache__/
+*.py[cod]
 **/garage.toml
 **/root_pw
 **/.env

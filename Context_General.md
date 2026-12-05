@@ -3,9 +3,10 @@
 > Single entry point for any agent joining this project. Read this first, then the roadmap
 > ([docs/ROADMAP.md](docs/ROADMAP.md)) and the active site handoff (`SITE_<X>_*.md`).
 > Last updated: 2026-12-04, from Site C's session. User reports HTML previews functional
-> on A/B/C and Garage functional on all sites. Backend contract is agreed; next task:
-> DB-backed HTML-only tasks CRUD against Galera database `app`.
-> Current Site C backend handoff: [SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md).
+> on A/B/C and Garage functional on all sites. Backend contract is agreed; HTML-only
+> tasks backend is implemented and offline-tested. Next task: live prerequisite check
+> and temporary worker-c backend test against Galera database `app`.
+> Current Site C backend handoff: [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md).
 
 ## 1. The project in one paragraph
 
@@ -99,12 +100,13 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
   offset/step (ids like 3, 6, … on C) — never assume ids 1,2,3; look up by name.
 - Real application DB reported by user: **`app`**, with tables `audit_log`, `categories`,
   `files`, `note_tags`, `notes`, `tags`, `users`. The first backend maps tasks to `app.notes`.
-  The provided `notes` schema lacks a completion column; proposed additive migration is
-  `is_done TINYINT(1) NOT NULL DEFAULT 0`. See
-  [SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md).
-- App account (audit S7): `appuser'@'172.16.%` must have SELECT/INSERT/UPDATE/DELETE on
-  the real application database `app`. Earlier `notes_app` grants are not sufficient for
-  the backend. Verification pending.
+  User verified the completion column exists as **`done TINYINT(1) NOT NULL DEFAULT 0`**
+  (not the earlier proposed `is_done`). `category_id` is nullable; `content` is NOT NULL,
+  so the backend always supplies a string. See
+  [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md).
+- App account (audit S7): user verified `appuser'@'172.16.%` has
+  SELECT/INSERT/UPDATE/DELETE on `app.*`. TCP login and limited `SHOW DATABASES`
+  visibility still need a live check. Earlier `notes_app` grants are not sufficient.
 - **Restart procedure after full shutdown** (also scenario 7): stop nodes one at a time
   (`docker compose stop -t 60`); last stopped has `safe_to_bootstrap: 1` in
   `data/grastate.dat`. On restart: boot VMs gw→infra→manager→worker; on the chosen node
@@ -137,10 +139,11 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 
 6. **Traefik + To-Do app** as a Swarm stack on workers. Backend contract is agreed:
    Python Flask + Gunicorn, server-rendered Jinja2 HTML, PyMySQL, boto3 later, no CSS/JS,
-   pre-created alice/bob selection, tasks mapped to `app.notes`. Next task:
-   `backend-tasks-crud-galera` (list/add/complete/delete). Uploads are deferred until
-   DB-only tasks work. Then Traefik HTTPS + HTTP→HTTPS redirect (S6), non-root
-   container (S4), rolling update + rollback (scenario 6). Optional Ollama on worker-c.
+   pre-created alice/bob selection, tasks mapped to `app.notes`. The DB-only tasks backend
+   is implemented and offline-tested. Next task: `backend-live-prereq-and-worker-test`
+   (verify alice/bob, Galera health, appuser TCP; then temporary worker-c run). Uploads
+   are deferred until DB-only tasks work. Then Traefik HTTPS + HTTP→HTTPS redirect (S6),
+   non-root container (S4), rolling update + rollback (scenario 6). Optional Ollama on worker-c.
 7. **Observability**: Prometheus + Grafana, alerting (MTTD ≤ 60 s), KPI dashboards; Grafana
    admin password changed (S5).
 8. **Backups**: scheduled Galera dumps (RPO 5/15/30 min per group), restore drill for
@@ -202,14 +205,13 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 | VMs + LAN + routing/NAT/firewall (Tailscale dev WAN) | ✅ done (gw-a persistence loose end) |
 | DNS `cluster.lan` primary + 2 secondaries | ✅ done |
 | Swarm 3 managers + 3 workers, overlay | ✅ done |
-| Galera 3 nodes + `notes_app` | ✅ done (`appuser` verification pending) |
+| Galera 3 nodes + real DB `app` | ✅ done; `appuser` grants on `app` verified, TCP check pending |
 | Garage | ✅ user-reported functional on A/B/C; acceptance evidence checklist pending |
-| Traefik + app | HTML previews reported functional on A/B/C; backend contract agreed; backend/Traefik/Swarm app deployment not implemented |
+| Traefik + app | HTML previews reported functional on A/B/C; DB-only backend implemented/offline-tested; live worker test and Swarm/Traefik pending |
 | Monitoring / backups / hardening / HA tests / real-WAN switch | ⬜ not started |
 
-**Application next action:** start `backend-tasks-crud-galera` (see
-[SITE_C_BackendContractAgreed.md](SITE_C_BackendContractAgreed.md)). Verify `appuser`
-on database `app`, confirm `alice`/`bob`, and add/confirm `app.notes.is_done` before live
-integration. Implement HTML-only list/add/complete/delete first; defer uploads. Keep
-no CSS/JS unless the team explicitly changes the requirement. Three static previews are
-not one HA application.
+**Application next action:** run the manager-c prerequisite block in
+[SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md): confirm `alice`/`bob`, Galera
+health, and `appuser` TCP access to `app`. Then do a temporary worker-c backend test.
+Keep no CSS/JS unless the team explicitly changes the requirement. Defer uploads.
+Three static previews are not one HA application.
