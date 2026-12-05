@@ -1,0 +1,13 @@
+# Traefik dynamic configuration (mounted as a Swarm config at /etc/traefik/dynamic.yaml).
+# TLS certificate and key are Swarm secrets mounted at /run/secrets/*.
+# The certificate is signed by the lab mini-CA for CN/SAN todo.cluster.lan.
+
+tls:
+  certificates:
+    - certFile: /run/secrets/todo_tls_cert
+      keyFile: /run/secrets/todo_tls_key
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /run/secrets/todo_tls_cert
+        keyFile: /run/secrets/todo_tls_key

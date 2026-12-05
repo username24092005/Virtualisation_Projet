@@ -3,10 +3,10 @@
 > Single entry point for any agent joining this project. Read this first, then the roadmap
 > ([docs/ROADMAP.md](docs/ROADMAP.md)) and the active site handoff (`SITE_<X>_*.md`).
 > Last updated: 2026-12-04, from Site C's session. User reports HTML previews functional
-> on A/B/C and Garage functional on all sites. Backend contract is agreed; HTML-only
-> tasks backend is implemented and offline-tested. Next task: live prerequisite check
-> and temporary worker-c backend test against Galera database `app`.
-> Current Site C backend handoff: [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md).
+> on A/B/C, Garage functional on all sites, and the temporary DB-only backend successful
+> on A/B/C. Shared Swarm/Traefik contract is locked; HA code + stack + mini-CA runbook
+> added. Next task: `swarm-traefik-deploy-and-verify`.
+> Current Site C handoff: [SITE_C_SwarmTraefikContract.md](SITE_C_SwarmTraefikContract.md).
 
 ## 1. The project in one paragraph
 
@@ -105,8 +105,9 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
   so the backend always supplies a string. See
   [SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md).
 - App account (audit S7): user verified `appuser'@'172.16.%` has
-  SELECT/INSERT/UPDATE/DELETE on `app.*`. TCP login and limited `SHOW DATABASES`
-  visibility still need a live check. Earlier `notes_app` grants are not sufficient.
+  SELECT/INSERT/UPDATE/DELETE on `app.*`. TCP login is user-reported working via
+  all-site backend success; explicit evidence capture is still pending. Earlier
+  `notes_app` grants are not sufficient.
 - **Restart procedure after full shutdown** (also scenario 7): stop nodes one at a time
   (`docker compose stop -t 60`); last stopped has `safe_to_bootstrap: 1` in
   `data/grastate.dat`. On restart: boot VMs gw→infra→manager→worker; on the chosen node
@@ -139,11 +140,14 @@ Site B's Linux hostnames are `manager`/`worker` but DNS names are `manager-b`/`w
 
 6. **Traefik + To-Do app** as a Swarm stack on workers. Backend contract is agreed:
    Python Flask + Gunicorn, server-rendered Jinja2 HTML, PyMySQL, boto3 later, no CSS/JS,
-   pre-created alice/bob selection, tasks mapped to `app.notes`. The DB-only tasks backend
-   is implemented and offline-tested. Next task: `backend-live-prereq-and-worker-test`
-   (verify alice/bob, Galera health, appuser TCP; then temporary worker-c run). Uploads
-   are deferred until DB-only tasks work. Then Traefik HTTPS + HTTP→HTTPS redirect (S6),
-   non-root container (S4), rolling update + rollback (scenario 6). Optional Ollama on worker-c.
+   pre-created alice/bob selection, tasks mapped to `app.notes`. The temporary DB-only
+   backend is reported successful on A/B/C. Shared Swarm/Traefik contract is locked:
+   hostname `todo.cluster.lan` (single URL), mini CA + signed cert, per-worker
+   `backend:<commit>` image, `DB_HOSTS` multi-manager failover, one replica per site via
+   `node.labels.site`, Swarm secrets, gateway NAT 443→Traefik. Backend failover +
+   secret-file code, `infra/backend/stack.yaml`, and runbook 07 are added. Next task:
+   `swarm-traefik-deploy-and-verify` (start with read-only manager-c Swarm preflight).
+   Uploads remain deferred until the shared DB-only app is verified. Optional Ollama on worker-c.
 7. **Observability**: Prometheus + Grafana, alerting (MTTD ≤ 60 s), KPI dashboards; Grafana
    admin password changed (S5).
 8. **Backups**: scheduled Galera dumps (RPO 5/15/30 min per group), restore drill for
@@ -205,13 +209,15 @@ K1 availability ≥ 99%; K2 MTTD ≤ 60 s; K3 latency p95 ≤ 300 ms nominal (de
 | VMs + LAN + routing/NAT/firewall (Tailscale dev WAN) | ✅ done (gw-a persistence loose end) |
 | DNS `cluster.lan` primary + 2 secondaries | ✅ done |
 | Swarm 3 managers + 3 workers, overlay | ✅ done |
-| Galera 3 nodes + real DB `app` | ✅ done; `appuser` grants on `app` verified, TCP check pending |
+| Galera 3 nodes + real DB `app` | ✅ done; `appuser` grants verified; backend TCP use user-reported successful |
 | Garage | ✅ user-reported functional on A/B/C; acceptance evidence checklist pending |
-| Traefik + app | HTML previews reported functional on A/B/C; DB-only backend implemented/offline-tested; live worker test and Swarm/Traefik pending |
+| Traefik + app | HTML previews and temporary DB-only backend reported successful on A/B/C; shared Swarm/Traefik pending |
 | Monitoring / backups / hardening / HA tests / real-WAN switch | ⬜ not started |
 
-**Application next action:** run the manager-c prerequisite block in
-[SITE_C_BackendTasksCrud.md](SITE_C_BackendTasksCrud.md): confirm `alice`/`bob`, Galera
-health, and `appuser` TCP access to `app`. Then do a temporary worker-c backend test.
-Keep no CSS/JS unless the team explicitly changes the requirement. Defer uploads.
-Three static previews are not one HA application.
+**Application next action:** start `swarm-traefik-deploy-and-verify` (see
+[SITE_C_SwarmTraefikContract.md](SITE_C_SwarmTraefikContract.md) and
+[docs/runbooks/07-swarm-traefik-commands.md](docs/runbooks/07-swarm-traefik-commands.md)).
+The contract is locked; run the read-only manager-c Swarm preflight, then label workers,
+generate the mini CA, create Swarm secrets, build `backend:<commit>` on every worker, and
+deploy the stack. Keep no CSS/JS unless the team explicitly changes the requirement.
+Defer uploads. Three temporary worker backends are not one HA application.
